@@ -88,7 +88,7 @@ void LocalizationManager::initializeDictionaries()
     add("app.ready", "Hazır", "Ready");
 
     // Navigation
-    add("nav.home", "ANA SAYFA", "HOME");
+    add("nav.home", "STÜDYO", "STUDIO");
     add("nav.amplifier", "AMFİ", "AMPLIFIER");
     add("nav.effects", "EFEKTLER", "EFFECTS");
     add("nav.midi", "MIDI", "MIDI");
@@ -257,6 +257,12 @@ void LocalizationManager::initializeDictionaries()
     add("studio.quick_presets", "Hızlı Presetler", "Quick Presets");
     add("studio.signal_flow", "Sinyal Zinciri", "Signal Chain");
     add("studio.add_pedal", "+ Ekle", "+ Add");
+    add("studio.stage_amp", "AMFİ KAFASI", "AMP HEAD");
+    add("studio.stage_pedals", "PEDALBOARD", "PEDALBOARD");
+    add("studio.stage_cab", "KABİN & MİKSER", "CABINET & MIXER");
+    add("studio.tab_amps", "AMFİLER", "AMPS");
+    add("studio.tab_pedals", "PEDALLAR", "PEDALS");
+    add("studio.tab_cabs", "KABİNLER", "CABS");
     add("footer.github_promo", "GitHub: github.com/Mehflexx17/MC-AMP  |  Açık Kaynak & Ücretsiz Gitar Amfisi", "GitHub: github.com/Mehflexx17/MC-AMP  |  Free & Open Source Guitar Amp");
     add("settings.check_updates", "Güncellemeleri Denetle (GitHub)", "Check for Updates (GitHub)");
     add("settings.checking_updates", "GitHub kontrol ediliyor...", "Checking GitHub...");

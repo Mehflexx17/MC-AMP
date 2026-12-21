@@ -15,6 +15,9 @@ class AmplifierView : public juce::Component,
                       public juce::ChangeListener
 {
 public:
+    enum class StageMode { AmpHead = 0, Pedalboard = 1, CabinetMixer = 2 };
+    enum class GearTab { Amps = 0, Pedals = 1, Cabs = 2 };
+
     AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetManagerIn);
     ~AmplifierView() override;
 
@@ -26,51 +29,62 @@ public:
     void updateTexts();
 
 private:
-    void rebuildSidePedals();
-    void rebuildSidePresets();
-    void rebuildActiveChainStrip();
+    void setStageMode(StageMode mode);
+    void setGearTab(GearTab tab);
+    void rebuildGearBrowser();
     void rebuildPedalboard();
+    void rebuildSignalFlow();
 
     AudioEngine& audioEngine;
     PresetManager& presetManager;
 
-    // Left Sidebar: Quick Presets & Pedal Rack
-    juce::Label sidePresetsHeader;
-    juce::ComboBox sidePresetCombo;
-    std::vector<std::unique_ptr<juce::TextButton>> quickPresetButtons;
-    juce::Label sidePedalsHeader;
-    std::vector<std::unique_ptr<juce::TextButton>> pedalAddButtons;
+    StageMode stageMode = StageMode::AmpHead;
+    GearTab gearTab = GearTab::Amps;
 
-    // Center Top: Signal Chain Strip
-    juce::Label chainHeaderLabel;
-    std::vector<std::unique_ptr<juce::TextButton>> chainNodeButtons;
+    // Top-left preset & stage switcher strip inside Studio
+    juce::ComboBox presetCombo;
+    juce::TextButton stageAmpBtn;
+    juce::TextButton stagePedalBtn;
+    juce::TextButton stageCabBtn;
+    juce::Label liveReadoutLabel;
 
-    // Center Middle: Realistic Amp Head
-    juce::Label modelLabel;
-    std::array<std::unique_ptr<juce::TextButton>, 8> modelButtons;
-    juce::TextButton ampBypassButton;
-    juce::Label ampLiveReadoutLabel;
-
+    // Stage 1: Realistic Amp Head controls
+    juce::TextButton ampBypassBtn;
     struct KnobUnit
     {
         juce::Label label;
         juce::Slider slider;
     };
-    std::array<KnobUnit, 6> ampKnobs;
+    std::array<KnobUnit, 6> ampKnobs; // Gain, Bass, Middle, Treble, Presence, Master
 
-    // Center Bottom: Stompbox Pedalboard
+    // Stage 2: Wood-floor Pedalboard
     juce::Viewport pedalboardViewport;
     juce::Component pedalboardContainer;
     std::vector<std::unique_ptr<StompboxPedalComponent>> pedalComponents;
     juce::Label emptyPedalboardLabel;
 
-    // Right Sidebar: Cabinets & IR
-    juce::Label cabTitleLabel;
-    std::array<std::unique_ptr<juce::TextButton>, 6> cabModelButtons;
-    juce::TextButton loadIrButton;
-    juce::TextButton cabBypassButton;
-    juce::Label cabIrStatusLabel;
+    // Stage 3: Cabinet & Room Mixer
+    juce::TextButton cabBypassBtn;
+    juce::TextButton loadIrBtn;
+    juce::Label cabStatusLabel;
     KnobUnit cabLevelKnob;
+    KnobUnit inputGainKnob;
+    KnobUnit outputGainKnob;
+    KnobUnit masterVolKnob;
+
+    // Bottom: Visual Signal Chain Routing Strip
+    std::vector<std::unique_ptr<juce::TextButton>> flowPedalButtons;
+    juce::TextButton flowAmpBtn;
+    juce::TextButton flowCabBtn;
+
+    // Right Sidebar: Gear Browser (Search + Tabs + 2-col visual cards)
+    juce::TextEditor gearSearchEditor;
+    juce::TextButton tabAmpsBtn;
+    juce::TextButton tabPedalsBtn;
+    juce::TextButton tabCabsBtn;
+    juce::Viewport gearViewport;
+    juce::Component gearGridContainer;
+    std::vector<std::unique_ptr<juce::TextButton>> gearCards;
 
     std::unique_ptr<juce::FileChooser> irChooser;
     int selectedChainIndex = -1;

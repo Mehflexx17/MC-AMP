@@ -15,13 +15,13 @@ public:
         auto& loc = LocalizationManager::getInstance();
         loc.setLanguage(Language::Turkish);
         expectEquals(loc.getLanguageCode(), juce::String("tr"));
-        expectEquals(loc.translate("nav.home"), juce::String::fromUTF8("ANA SAYFA"));
+        expectEquals(loc.translate("nav.home"), juce::String::fromUTF8("STÜDYO"));
         expectEquals(loc.translate("nav.amplifier"), juce::String::fromUTF8("AMFİ"));
 
         beginTest("Switch to English dynamically");
         loc.setLanguage(Language::English);
         expectEquals(loc.getLanguageCode(), juce::String("en"));
-        expectEquals(loc.translate("nav.home"), juce::String("HOME"));
+        expectEquals(loc.translate("nav.home"), juce::String("STUDIO"));
         expectEquals(loc.translate("nav.amplifier"), juce::String("AMPLIFIER"));
 
         beginTest("All registered keys have both Turkish and English translations");

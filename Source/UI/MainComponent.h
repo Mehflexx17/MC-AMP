@@ -5,6 +5,7 @@
 #include "Audio/AudioEngine.h"
 #include "MIDI/MidiController.h"
 #include "Presets/PresetManager.h"
+#include "LevelMeterComponent.h"
 #include "Localization/LocalizationManager.h"
 #include <array>
 
@@ -12,7 +13,8 @@ namespace mcamp
 {
 
 class MainComponent : public juce::Component,
-                      public juce::ChangeListener
+                      public juce::ChangeListener,
+                      private juce::Timer
 {
 public:
     MainComponent();
@@ -25,6 +27,7 @@ public:
     void selectSection(int index);
 
 private:
+    void timerCallback() override;
     void updateTexts();
 
     LookAndFeel_McAmp lookAndFeel;
@@ -37,6 +40,8 @@ private:
     int activeSection = 0;
 
     juce::TextButton langQuickButton;
+    LevelMeterComponent miniInMeter;
+    LevelMeterComponent miniOutMeter;
     juce::Label statusLabel;
     juce::HyperlinkButton githubPromoButton;
     juce::Label versionLabel;
