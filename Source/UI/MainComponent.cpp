@@ -1,7 +1,5 @@
 #include "MainComponent.h"
-#include "HomeView.h"
 #include "AmplifierView.h"
-#include "EffectsView.h"
 #include "MidiView.h"
 #include "PresetsView.h"
 #include "SettingsView.h"
@@ -22,8 +20,6 @@ MainComponent::MainComponent()
     auto syncAllViews = [this]
     {
         if (auto* a = dynamic_cast<AmplifierView*>(views[0].get())) a->refreshFromEngine();
-        if (auto* h = dynamic_cast<HomeView*>(views[1].get())) h->syncFromEngine();
-        if (auto* e = dynamic_cast<EffectsView*>(views[2].get())) e->refreshChain();
     };
 
     midiController.onProgramChange = [this, syncAllViews](int prog)
@@ -33,19 +29,17 @@ MainComponent::MainComponent()
             syncAllViews();
     };
 
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 4; ++i)
     {
-        navButtons[i].setClickingTogglesState(false);
-        navButtons[i].onClick = [this, i] { selectSection(i); };
-        addAndMakeVisible(navButtons[i]);
+        navButtons[static_cast<size_t>(i)].setClickingTogglesState(false);
+        navButtons[static_cast<size_t>(i)].onClick = [this, i] { selectSection(i); };
+        addAndMakeVisible(navButtons[static_cast<size_t>(i)]);
     }
 
     views[0] = std::make_unique<AmplifierView>(audioEngine, presetManager);
-    views[1] = std::make_unique<HomeView>(audioEngine, midiController, presetManager, [this](int idx) { selectSection(idx); });
-    views[2] = std::make_unique<EffectsView>(audioEngine);
-    views[3] = std::make_unique<MidiView>(midiController);
-    views[4] = std::make_unique<PresetsView>(presetManager, syncAllViews);
-    views[5] = std::make_unique<SettingsView>(audioEngine);
+    views[1] = std::make_unique<PresetsView>(presetManager, syncAllViews);
+    views[2] = std::make_unique<MidiView>(midiController);
+    views[3] = std::make_unique<SettingsView>(audioEngine);
 
     for (auto& v : views)
         addChildComponent(*v);
@@ -114,11 +108,9 @@ void MainComponent::changeListenerCallback(juce::ChangeBroadcaster*)
 void MainComponent::updateTexts()
 {
     navButtons[0].setButtonText(tr("nav.home"));
-    navButtons[1].setButtonText(tr("home.audio_status").upToFirstOccurrenceOf(" ", false, false) + " / " + tr("home.title").upToFirstOccurrenceOf(" ", false, false));
-    navButtons[2].setButtonText(tr("nav.effects"));
-    navButtons[3].setButtonText(tr("nav.midi"));
-    navButtons[4].setButtonText(tr("nav.presets"));
-    navButtons[5].setButtonText(tr("nav.settings"));
+    navButtons[1].setButtonText(tr("nav.presets"));
+    navButtons[2].setButtonText(tr("nav.midi"));
+    navButtons[3].setButtonText(tr("nav.settings"));
 
     const bool isTr = LocalizationManager::getInstance().getLanguage() == Language::Turkish;
     langQuickButton.setButtonText(isTr ? "TR / EN" : "EN / TR");
@@ -132,14 +124,14 @@ void MainComponent::updateTexts()
 
 void MainComponent::selectSection(int index)
 {
-    if (index < 0 || index >= 6)
+    if (index < 0 || index >= 4)
         return;
 
     activeSection = index;
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 4; ++i)
     {
-        navButtons[i].setToggleState(i == activeSection, juce::dontSendNotification);
-        views[i]->setVisible(i == activeSection);
+        navButtons[static_cast<size_t>(i)].setToggleState(i == activeSection, juce::dontSendNotification);
+        views[static_cast<size_t>(i)]->setVisible(i == activeSection);
     }
     repaint();
 }
@@ -148,18 +140,18 @@ void MainComponent::paint(juce::Graphics& g)
 {
     g.fillAll(Theme::bgBase);
 
-    auto topBar = getLocalBounds().removeFromTop(62);
-    g.setColour(Theme::bgDarkest);
+    auto topBar = getLocalBounds().removeFromTop(48);
+    g.setColour(juce::Colour(0xFF0B0D10));
     g.fillRect(topBar);
 
     g.setColour(Theme::borderSubtle);
-    g.drawLine(0.0f, 62.0f, static_cast<float>(getWidth()), 62.0f, 1.0f);
+    g.drawLine(0.0f, 48.0f, static_cast<float>(getWidth()), 48.0f, 1.0f);
 
-    auto logoBounds = topBar.reduced(16, 10).removeFromLeft(160).toFloat();
+    auto logoBounds = topBar.reduced(14, 6).removeFromLeft(150).toFloat();
     LookAndFeel_McAmp::drawMcAmpLogo(g, logoBounds);
 
     auto bottomBar = getLocalBounds().removeFromBottom(40);
-    g.setColour(Theme::bgDarkest);
+    g.setColour(juce::Colour(0xFF0B0D10));
     g.fillRect(bottomBar);
     g.setColour(Theme::borderSubtle);
     g.drawLine(0.0f, static_cast<float>(bottomBar.getY()), static_cast<float>(getWidth()), static_cast<float>(bottomBar.getY()), 1.0f);
@@ -168,18 +160,18 @@ void MainComponent::paint(juce::Graphics& g)
 void MainComponent::resized()
 {
     auto bounds = getLocalBounds();
-    auto topBar = bounds.removeFromTop(62);
-    topBar.removeFromLeft(184);
-    topBar.reduce(12, 13);
+    auto topBar = bounds.removeFromTop(48);
+    topBar.removeFromLeft(175);
+    topBar.reduce(10, 9);
 
-    langQuickButton.setBounds(topBar.removeFromRight(84));
-    topBar.removeFromRight(8);
+    langQuickButton.setBounds(topBar.removeFromRight(80));
+    topBar.removeFromRight(10);
 
-    const int btnWidth = juce::jlimit(85, 130, (topBar.getWidth() - 50) / 6);
-    for (int i = 0; i < 6; ++i)
+    const int btnWidth = 115;
+    for (int i = 0; i < 4; ++i)
     {
-        navButtons[i].setBounds(topBar.removeFromLeft(btnWidth));
-        topBar.removeFromLeft(8);
+        navButtons[static_cast<size_t>(i)].setBounds(topBar.removeFromLeft(btnWidth));
+        topBar.removeFromLeft(6);
     }
 
     auto bottomBar = bounds.removeFromBottom(40).reduced(12, 4);

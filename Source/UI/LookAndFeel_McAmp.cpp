@@ -122,13 +122,13 @@ void LookAndFeel_McAmp::drawButtonBackground(juce::Graphics& g, juce::Button& bu
     else if (shouldDrawButtonAsDown)
         base = base.darker(0.2f);
     else if (shouldDrawButtonAsHighlighted)
-        base = base.brighter(0.12f);
+        base = base.brighter(0.14f);
 
     g.setColour(base);
-    g.fillRoundedRectangle(bounds, 6.0f);
+    g.fillRoundedRectangle(bounds, 4.0f);
 
     g.setColour(button.getToggleState() ? Theme::accentHover : Theme::borderSubtle);
-    g.drawRoundedRectangle(bounds, 6.0f, 1.0f);
+    g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
 }
 
 void LookAndFeel_McAmp::drawComboBox(juce::Graphics& g, int width, int height, bool /*isButtonDown*/,

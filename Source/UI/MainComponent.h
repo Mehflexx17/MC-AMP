@@ -35,8 +35,8 @@ private:
     MidiController midiController { audioEngine };
     PresetManager presetManager { audioEngine };
 
-    std::array<juce::TextButton, 6> navButtons;
-    std::array<std::unique_ptr<juce::Component>, 6> views;
+    std::array<juce::TextButton, 4> navButtons;
+    std::array<std::unique_ptr<juce::Component>, 4> views;
     int activeSection = 0;
 
     juce::TextButton langQuickButton;
