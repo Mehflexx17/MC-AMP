@@ -24,6 +24,9 @@ std::unique_ptr<EffectBase> createEffectByType(EffectType type)
         case EffectType::Tremolo:      return std::make_unique<TremoloEffect>();
         case EffectType::Volume:       return std::make_unique<VolumeEffect>();
         case EffectType::Wah:          return std::make_unique<WahEffect>();
+        case EffectType::CleanBoost:   return std::make_unique<CleanBoostEffect>();
+        case EffectType::Octaver:      return std::make_unique<OctaverEffect>();
+        case EffectType::TapeEcho:     return std::make_unique<TapeEchoEffect>();
         default:                       return std::make_unique<VolumeEffect>();
     }
 }
@@ -657,6 +660,136 @@ void WahEffect::process(float* left, float* right, int numSamples) noexcept
             const float wetR = bpFilter[1].process(right[i]) * 1.8f;
             right[i] = juce::jlimit(-1.0f, 1.0f, right[i] * (1.0f - mix) + wetR * mix);
         }
+    }
+}
+
+// 16. Clean Boost
+CleanBoostEffect::CleanBoostEffect() : EffectBase(EffectType::CleanBoost)
+{
+    addParam("boost", "Boost", "dB", 0.0f, 20.0f, 6.0f, 0.5f);
+    addParam("mid",   "Mid",   "dB", -6.0f, 9.0f, 2.0f, 0.5f);
+}
+
+void CleanBoostEffect::prepare(double sr, int) { sampleRate = sr > 0.0 ? sr : 48000.0; reset(); }
+void CleanBoostEffect::reset() { midBoost[0].reset(); midBoost[1].reset(); }
+
+void CleanBoostEffect::process(float* left, float* right, int numSamples) noexcept
+{
+    if (isBypassed() || left == nullptr) return;
+    const float gain = std::pow(10.0f, params[0].get() / 20.0f);
+    midBoost[0].setPeaking(sampleRate, 900.0f, 0.8f, params[1].get());
+    midBoost[1].setPeaking(sampleRate, 900.0f, 0.8f, params[1].get());
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        left[i] = dsp::softClipTanh(midBoost[0].process(left[i]) * gain);
+        if (right != nullptr)
+            right[i] = dsp::softClipTanh(midBoost[1].process(right[i]) * gain);
+    }
+}
+
+// 17. Octaver (Sub-octave divider + Octave Up rectifier)
+OctaverEffect::OctaverEffect() : EffectBase(EffectType::Octaver)
+{
+    addParam("dry",    "Dry",    "", 0.0f, 1.0f, 0.8f, 0.02f);
+    addParam("sub",    "Sub -1", "", 0.0f, 1.0f, 0.5f, 0.02f);
+    addParam("octUp",  "Oct +1", "", 0.0f, 1.0f, 0.2f, 0.02f);
+}
+
+void OctaverEffect::prepare(double sr, int)
+{
+    sampleRate = sr > 0.0 ? sr : 48000.0;
+    subLpf[0].setLowPass(sampleRate, 260.0f, 0.707f);
+    subLpf[1].setLowPass(sampleRate, 260.0f, 0.707f);
+    reset();
+}
+void OctaverEffect::reset() { prevSample = 0.0f; subFlip = 1.0f; subLpf[0].reset(); subLpf[1].reset(); }
+
+void OctaverEffect::process(float* left, float* right, int numSamples) noexcept
+{
+    if (isBypassed() || left == nullptr) return;
+    const float dry = params[0].get();
+    const float sub = params[1].get();
+    const float oct = params[2].get();
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float inL = left[i];
+        if (prevSample <= 0.0f && inL > 0.0f)
+            subFlip = -subFlip;
+        prevSample = inL;
+
+        const float subTone = subLpf[0].process(std::abs(inL) * subFlip);
+        const float upTone = std::abs(inL) - 0.1f * inL;
+        left[i] = juce::jlimit(-1.0f, 1.0f, inL * dry + subTone * sub + upTone * oct);
+
+        if (right != nullptr)
+        {
+            const float inR = right[i];
+            const float subR = subLpf[1].process(std::abs(inR) * subFlip);
+            const float upR = std::abs(inR) - 0.1f * inR;
+            right[i] = juce::jlimit(-1.0f, 1.0f, inR * dry + subR * sub + upR * oct);
+        }
+    }
+}
+
+// 18. Tape Echo (Warm analog delay with wow/flutter modulation)
+TapeEchoEffect::TapeEchoEffect() : EffectBase(EffectType::TapeEcho)
+{
+    addParam("time",     "Time",     "ms", 60.0f, 1000.0f, 340.0f, 5.0f);
+    addParam("feedback", "Feedback", "",   0.0f, 0.90f, 0.45f, 0.02f);
+    addParam("flutter",  "Flutter",  "",   0.0f, 1.0f, 0.35f, 0.02f);
+    addParam("mix",      "Mix",      "",   0.0f, 1.0f, 0.38f, 0.02f);
+}
+
+void TapeEchoEffect::prepare(double sr, int)
+{
+    sampleRate = sr > 0.0 ? sr : 48000.0;
+    const size_t sz = static_cast<size_t>(sampleRate * 1.2);
+    bufL.assign(sz, 0.0f);
+    bufR.assign(sz, 0.0f);
+    reset();
+}
+void TapeEchoEffect::reset()
+{
+    std::fill(bufL.begin(), bufL.end(), 0.0f);
+    std::fill(bufR.begin(), bufR.end(), 0.0f);
+    writePos = 0;
+    wowPhase = 0.0f;
+    tapeLpf[0].reset();
+    tapeLpf[1].reset();
+}
+
+void TapeEchoEffect::process(float* left, float* right, int numSamples) noexcept
+{
+    if (isBypassed() || left == nullptr || bufL.empty()) return;
+    const float baseSamp = params[0].get() * 0.001f * static_cast<float>(sampleRate);
+    const float fb = params[1].get();
+    const float flutter = params[2].get() * 18.0f;
+    const float mix = params[3].get();
+    const float phaseInc = 1.8f / static_cast<float>(sampleRate);
+
+    tapeLpf[0].setLowPass(sampleRate, 2800.0f, 0.707f);
+    tapeLpf[1].setLowPass(sampleRate, 2800.0f, 0.707f);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float mod = std::sin(2.0f * dsp::kPi * wowPhase) * flutter;
+        wowPhase += phaseInc;
+        if (wowPhase >= 1.0f) wowPhase -= 1.0f;
+
+        const float dSamp = juce::jlimit(2.0f, static_cast<float>(bufL.size() - 2), baseSamp + mod);
+        const float delL = readDelayLinear(bufL, writePos, dSamp);
+        bufL[static_cast<size_t>(writePos)] = dsp::softClipTanh(tapeLpf[0].process(left[i] + delL * fb));
+        left[i] = left[i] * (1.0f - mix) + delL * mix;
+
+        if (right != nullptr)
+        {
+            const float delR = readDelayLinear(bufR, writePos, dSamp);
+            bufR[static_cast<size_t>(writePos)] = dsp::softClipTanh(tapeLpf[1].process(right[i] + delR * fb));
+            right[i] = right[i] * (1.0f - mix) + delR * mix;
+        }
+        writePos = (writePos + 1) % static_cast<int>(bufL.size());
     }
 }
 

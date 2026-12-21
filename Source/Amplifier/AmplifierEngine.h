@@ -13,11 +13,15 @@ enum class AmpModel
 {
     Clean = 0,
     TwinJazz,
+    BlackfaceClean,
     Crunch,
     BluesTweed,
+    Ac30Chime,
     ClassicRock,
     British80s,
+    PlexiLead,
     HighGain,
+    RectoHeavy,
     ModernMetal
 };
 

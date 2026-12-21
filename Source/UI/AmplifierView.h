@@ -12,10 +12,11 @@ namespace mcamp
 {
 
 class AmplifierView : public juce::Component,
-                      public juce::ChangeListener
+                      public juce::ChangeListener,
+                      private juce::Timer
 {
 public:
-    enum class StageMode { AmpHead = 0, Pedalboard = 1, CabinetMixer = 2 };
+    enum class StageMode { AmpHead = 0, Pedalboard = 1, CabinetMixer = 2, Tuner = 3 };
     enum class GearTab { Amps = 0, Pedals = 1, Cabs = 2 };
 
     AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetManagerIn);
@@ -27,8 +28,10 @@ public:
 
     void refreshFromEngine();
     void updateTexts();
+    void openTunerStage() { setStageMode(StageMode::Tuner); }
 
 private:
+    void timerCallback() override;
     void setStageMode(StageMode mode);
     void setGearTab(GearTab tab);
     void rebuildGearBrowser();
@@ -46,6 +49,7 @@ private:
     juce::TextButton stageAmpBtn;
     juce::TextButton stagePedalBtn;
     juce::TextButton stageCabBtn;
+    juce::TextButton stageTunerBtn;
     juce::Label liveReadoutLabel;
 
     // Stage 1: Realistic Amp Head controls
@@ -84,7 +88,7 @@ private:
     juce::TextButton tabCabsBtn;
     juce::Viewport gearViewport;
     juce::Component gearGridContainer;
-    std::vector<std::unique_ptr<juce::TextButton>> gearCards;
+    std::vector<std::unique_ptr<juce::Button>> gearCards;
 
     std::unique_ptr<juce::FileChooser> irChooser;
     int selectedChainIndex = -1;

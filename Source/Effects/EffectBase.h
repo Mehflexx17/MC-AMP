@@ -24,7 +24,10 @@ enum class EffectType
     Reverb,
     Tremolo,
     Volume,
-    Wah
+    Wah,
+    CleanBoost,
+    Octaver,
+    TapeEcho
 };
 
 struct EffectParameter

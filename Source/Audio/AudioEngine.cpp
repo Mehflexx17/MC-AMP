@@ -176,6 +176,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
         effectsChain.prepare(sr, bs);
         amplifier.prepare(sr, bs);
         cabinet.prepare(sr, bs);
+        tuner.prepare(sr);
 
         running.store(true, std::memory_order_relaxed);
     }
@@ -251,6 +252,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
 
     if (hasWorkBuffers)
     {
+        tuner.pushSamples(workBufL.data(), numSamples);
         effectsChain.process(workBufL.data(), workBufR.data(), numSamples);
         amplifier.process(workBufL.data(), workBufR.data(), numSamples);
         cabinet.process(workBufL.data(), workBufR.data(), numSamples);

@@ -60,6 +60,14 @@ MainComponent::MainComponent()
     addAndMakeVisible(miniInMeter);
     addAndMakeVisible(miniOutMeter);
 
+    tunerQuickButton.onClick = [this]
+    {
+        selectSection(0);
+        if (auto* a = dynamic_cast<AmplifierView*>(views[0].get()))
+            a->openTunerStage();
+    };
+    addAndMakeVisible(tunerQuickButton);
+
     statusLabel.setFont(juce::FontOptions(11.5f));
     statusLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(statusLabel);
@@ -92,6 +100,10 @@ void MainComponent::timerCallback()
 {
     miniInMeter.setLevels(audioEngine.getInputLevelL(), audioEngine.getInputLevelR(), audioEngine.isInputClipping());
     miniOutMeter.setLevels(audioEngine.getOutputLevelL(), audioEngine.getOutputLevelR(), audioEngine.isOutputClipping());
+
+    audioEngine.getTuner().updatePitch();
+    const auto note = audioEngine.getTuner().getNoteName();
+    tunerQuickButton.setButtonText("TUNER: " + note);
 }
 
 void MainComponent::changeListenerCallback(juce::ChangeBroadcaster*)
@@ -171,12 +183,14 @@ void MainComponent::resized()
     }
 
     auto bottomBar = bounds.removeFromBottom(40).reduced(12, 4);
-    miniInMeter.setBounds(bottomBar.removeFromLeft(140));
-    bottomBar.removeFromLeft(10);
-    miniOutMeter.setBounds(bottomBar.removeFromRight(140));
+    miniInMeter.setBounds(bottomBar.removeFromLeft(130));
+    bottomBar.removeFromLeft(8);
+    tunerQuickButton.setBounds(bottomBar.removeFromLeft(105));
+    bottomBar.removeFromLeft(8);
+    miniOutMeter.setBounds(bottomBar.removeFromRight(130));
     bottomBar.removeFromRight(10);
     versionLabel.setBounds(bottomBar.removeFromRight(95));
-    statusLabel.setBounds(bottomBar.removeFromLeft(65));
+    statusLabel.setBounds(bottomBar.removeFromLeft(60));
     githubPromoButton.setBounds(bottomBar);
 
     for (auto& v : views)

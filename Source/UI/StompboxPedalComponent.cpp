@@ -24,6 +24,9 @@ juce::Colour StompboxPedalComponent::getPedalColour(EffectType type)
         case EffectType::Tremolo:      return juce::Colour(0xFFA93226);
         case EffectType::Volume:       return juce::Colour(0xFF4A4E54);
         case EffectType::Wah:          return juce::Colour(0xFF9A7B16);
+        case EffectType::CleanBoost:   return juce::Colour(0xFFBD8E1C);
+        case EffectType::Octaver:      return juce::Colour(0xFF4B2C5E);
+        case EffectType::TapeEcho:     return juce::Colour(0xFF2D6A4F);
         default:                       return Theme::bgPanelRaised;
     }
 }

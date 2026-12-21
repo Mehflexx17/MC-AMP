@@ -145,11 +145,15 @@ void LocalizationManager::initializeDictionaries()
     add("amp.model", "Amfi Modeli", "Amp Model");
     add("amp.model.clean", "Clean", "Clean");
     add("amp.model.twin_jazz", "Twin Jazz", "Twin Jazz");
+    add("amp.model.blackface_clean", "Blackface Clean", "Blackface Clean");
     add("amp.model.crunch", "Crunch", "Crunch");
     add("amp.model.blues_tweed", "Blues Tweed", "Blues Tweed");
+    add("amp.model.ac30_chime", "AC-30 Chime", "AC-30 Chime");
     add("amp.model.classic_rock", "Classic Rock", "Classic Rock");
     add("amp.model.british_80s", "British 80s", "British 80s");
+    add("amp.model.plexi_lead", "Plexi Lead", "Plexi Lead");
     add("amp.model.high_gain", "High Gain", "High Gain");
+    add("amp.model.recto_heavy", "Recto Heavy", "Recto Heavy");
     add("amp.model.modern_metal", "Modern Metal", "Modern Metal");
     add("amp.gain", "Gain", "Gain");
     add("amp.bass", "Bass", "Bass");
@@ -161,11 +165,15 @@ void LocalizationManager::initializeDictionaries()
     add("cab.model", "Kabin Modeli", "Cabinet Model");
     add("cab.load_ir", "IR Dosyası Yükle (.wav)", "Load IR File (.wav)");
     add("cab.level", "Kabin Seviyesi", "Cabinet Level");
-    add("cab.builtin_1x12", "1x12 Açık Arka (Vintage)", "1x12 Open Back (Vintage)");
+    add("cab.builtin_1x12", "1x12 Açık Arka", "1x12 Open Back");
     add("cab.builtin_1x12_tweed", "1x12 Tweed Blues", "1x12 Tweed Blues");
-    add("cab.builtin_2x12", "2x12 Stüdyo (Dengeli)", "2x12 Studio (Balanced)");
+    add("cab.builtin_1x12_alnico", "1x12 Alnico Blue", "1x12 Alnico Blue");
+    add("cab.builtin_2x12", "2x12 Stüdyo", "2x12 Studio");
     add("cab.builtin_2x12_boutique", "2x12 Boutique", "2x12 Boutique");
+    add("cab.builtin_2x12_jazz", "2x12 Jazz Clean", "2x12 Jazz Clean");
     add("cab.builtin_4x12_classic", "4x12 Klasik Rock", "4x12 Classic Rock");
+    add("cab.builtin_4x12_green", "4x12 Greenback", "4x12 Greenback");
+    add("cab.builtin_4x12_metal", "4x12 Heavy Metal", "4x12 Heavy Metal");
     add("cab.builtin_4x12_modern", "4x12 Modern Metal", "4x12 Modern Metal");
     add("cab.custom_ir", "Özel IR: {0}", "Custom IR: {0}");
 
@@ -203,6 +211,12 @@ void LocalizationManager::initializeDictionaries()
     add("fx.volume.desc", "Zincir içi temiz seviye ve boost kontrolü.", "In-chain clean level and boost control.");
     add("fx.wah", "Wah", "Wah");
     add("fx.wah.desc", "Klasik ifade ve auto-wah rezonans filtresi.", "Classic expression and auto-wah resonant filter.");
+    add("fx.clean_boost", "Clean Boost", "Clean Boost");
+    add("fx.clean_boost.desc", "Şeffaf seviye artışı ve mid vurgusu.", "Transparent level boost with mid-range push.");
+    add("fx.octaver", "Octaver", "Octaver");
+    add("fx.octaver.desc", "Alt oktav (-1) ve üst oktav (+1) armoni ekler.", "Adds sub-octave (-1) and octave-up (+1) harmonics.");
+    add("fx.tape_echo", "Tape Echo", "Tape Echo");
+    add("fx.tape_echo.desc", "Sıcak analog bant eko ve flutter modülasyonu.", "Warm analog tape echo with flutter modulation.");
 
     // MIDI
     add("midi.title", "MIDI Kontrol ve Öğrenme", "MIDI Control & Learn");
@@ -260,6 +274,8 @@ void LocalizationManager::initializeDictionaries()
     add("studio.stage_amp", "AMFİ KAFASI", "AMP HEAD");
     add("studio.stage_pedals", "PEDALBOARD", "PEDALBOARD");
     add("studio.stage_cab", "KABİN & MİKSER", "CABINET & MIXER");
+    add("studio.stage_tuner", "TUNER (AKORT)", "TUNER");
+    add("studio.tuner_play", "Akort etmek için bir tel çalın...", "Pluck a string to tune...");
     add("studio.tab_amps", "AMFİLER", "AMPS");
     add("studio.tab_pedals", "PEDALLAR", "PEDALS");
     add("studio.tab_cabs", "KABİNLER", "CABS");

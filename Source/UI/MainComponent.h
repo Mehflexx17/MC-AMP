@@ -40,6 +40,7 @@ private:
     int activeSection = 0;
 
     juce::TextButton langQuickButton;
+    juce::TextButton tunerQuickButton;
     LevelMeterComponent miniInMeter;
     LevelMeterComponent miniOutMeter;
     juce::Label statusLabel;

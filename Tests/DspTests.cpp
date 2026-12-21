@@ -45,7 +45,7 @@ public:
         amp.setBass(-5.0f);
         expectWithinAbsoluteError(amp.getBass(), 0.0f, 0.001f);
 
-        for (int m = 0; m <= 7; ++m)
+        for (int m = 0; m <= 11; ++m)
         {
             amp.setModel(static_cast<AmpModel>(m));
             std::vector<float> l, r;
@@ -57,7 +57,7 @@ public:
         beginTest("Cabinet simulator processes built-in IRs and respects bypass");
         CabinetSimulator cab;
         cab.prepare(sr, n);
-        for (int c = 0; c <= 5; ++c)
+        for (int c = 0; c <= 9; ++c)
         {
             cab.selectBuiltinCabinet(static_cast<BuiltinCabinet>(c));
             std::vector<float> l, r;
@@ -66,8 +66,8 @@ public:
             expect(rms(l) > 0.001, "Cabinet produced silence");
         }
 
-        beginTest("All 15 DSP effects process, reset, and serialize");
-        for (int e = 0; e <= static_cast<int>(EffectType::Wah); ++e)
+        beginTest("All 18 DSP effects process, reset, and serialize");
+        for (int e = 0; e <= static_cast<int>(EffectType::TapeEcho); ++e)
         {
             auto fx = createEffectByType(static_cast<EffectType>(e));
             fx->prepare(sr, n);

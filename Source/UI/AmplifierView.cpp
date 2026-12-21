@@ -4,6 +4,72 @@
 namespace mcamp
 {
 
+namespace
+{
+class GearCardButton : public juce::Button
+{
+public:
+    enum class Kind { Amp, Pedal, Cab };
+
+    GearCardButton(const juce::String& titleIn, Kind kindIn, juce::Colour accentIn)
+        : juce::Button(titleIn), kind(kindIn), accent(accentIn)
+    {
+    }
+
+    void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
+    {
+        auto b = getLocalBounds().toFloat().reduced(1.0f);
+        g.setColour(getToggleState() ? Theme::bgPanelRaised.brighter(0.12f)
+                                     : (isMouseOver ? Theme::bgPanelRaised : Theme::bgDarkest));
+        if (isButtonDown) g.setColour(Theme::bgPanel);
+        g.fillRoundedRectangle(b, 6.0f);
+
+        g.setColour(getToggleState() ? Theme::accentOrange : (isMouseOver ? Theme::borderStrong : Theme::borderSubtle));
+        g.drawRoundedRectangle(b, 6.0f, getToggleState() ? 1.6f : 1.0f);
+
+        // Mini hardware icon area (top)
+        auto iconArea = b.removeFromTop(34.0f).reduced(14.0f, 5.0f);
+        if (kind == Kind::Amp)
+        {
+            g.setColour(juce::Colour(0xFF1A1D24));
+            g.fillRoundedRectangle(iconArea, 3.0f);
+            g.setColour(accent);
+            g.fillRect(iconArea.removeFromBottom(8.0f).reduced(2.0f, 1.0f));
+            g.setColour(Theme::borderStrong);
+            g.drawRoundedRectangle(b.withHeight(24.0f).withPosition(iconArea.getX(), iconArea.getY() - 16.0f), 0.0f, 0.0f);
+        }
+        else if (kind == Kind::Pedal)
+        {
+            auto ped = iconArea.withSizeKeepingCentre(20.0f, 26.0f);
+            g.setColour(accent);
+            g.fillRoundedRectangle(ped, 3.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.8f));
+            g.fillEllipse(ped.getCentreX() - 2.0f, ped.getY() + 4.0f, 4.0f, 4.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.4f));
+            g.fillRoundedRectangle(ped.removeFromBottom(8.0f).reduced(3.0f, 2.0f), 1.5f);
+        }
+        else
+        {
+            auto cab = iconArea.withSizeKeepingCentre(24.0f, 24.0f);
+            g.setColour(juce::Colour(0xFF1D2028));
+            g.fillRoundedRectangle(cab, 3.0f);
+            g.setColour(accent);
+            g.drawEllipse(cab.reduced(4.0f), 1.5f);
+            g.fillEllipse(cab.reduced(9.0f));
+        }
+
+        // Title at bottom
+        g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
+        g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+        g.drawText(getButtonText(), b.reduced(4.0f, 2.0f), juce::Justification::centred, true);
+    }
+
+private:
+    Kind kind;
+    juce::Colour accent;
+};
+} // namespace
+
 AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetManagerIn)
     : audioEngine(audioEngineIn),
       presetManager(presetManagerIn)
@@ -27,9 +93,11 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     stageAmpBtn.onClick = [this] { setStageMode(StageMode::AmpHead); };
     stagePedalBtn.onClick = [this] { setStageMode(StageMode::Pedalboard); };
     stageCabBtn.onClick = [this] { setStageMode(StageMode::CabinetMixer); };
+    stageTunerBtn.onClick = [this] { setStageMode(StageMode::Tuner); };
     addAndMakeVisible(stageAmpBtn);
     addAndMakeVisible(stagePedalBtn);
     addAndMakeVisible(stageCabBtn);
+    addAndMakeVisible(stageTunerBtn);
 
     liveReadoutLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     liveReadoutLabel.setColour(juce::Label::textColourId, Theme::accentOrange);
@@ -187,12 +255,23 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     setStageMode(StageMode::AmpHead);
     setGearTab(GearTab::Amps);
     refreshFromEngine();
+    startTimerHz(25);
 }
 
 AmplifierView::~AmplifierView()
 {
+    stopTimer();
     presetManager.removeChangeListener(this);
     LocalizationManager::getInstance().removeChangeListener(this);
+}
+
+void AmplifierView::timerCallback()
+{
+    if (stageMode == StageMode::Tuner)
+    {
+        audioEngine.getTuner().updatePitch();
+        repaint();
+    }
 }
 
 void AmplifierView::changeListenerCallback(juce::ChangeBroadcaster* source)
@@ -209,6 +288,7 @@ void AmplifierView::setStageMode(StageMode mode)
     stageAmpBtn.setToggleState(mode == StageMode::AmpHead, juce::dontSendNotification);
     stagePedalBtn.setToggleState(mode == StageMode::Pedalboard, juce::dontSendNotification);
     stageCabBtn.setToggleState(mode == StageMode::CabinetMixer, juce::dontSendNotification);
+    stageTunerBtn.setToggleState(mode == StageMode::Tuner, juce::dontSendNotification);
 
     const bool isAmp = (mode == StageMode::AmpHead);
     const bool isPed = (mode == StageMode::Pedalboard);
@@ -254,6 +334,7 @@ void AmplifierView::updateTexts()
     stageAmpBtn.setButtonText(tr("studio.stage_amp"));
     stagePedalBtn.setButtonText(tr("studio.stage_pedals"));
     stageCabBtn.setButtonText(tr("studio.stage_cab"));
+    stageTunerBtn.setButtonText(tr("studio.stage_tuner"));
 
     ampBypassBtn.setButtonText(tr("common.bypass"));
     ampKnobs[0].label.setText(tr("amp.gain"), juce::dontSendNotification);
@@ -286,9 +367,9 @@ void AmplifierView::rebuildGearBrowser()
     gearCards.clear();
     const auto q = gearSearchEditor.getText().trim().toLowerCase();
 
-    auto addCard = [this](const juce::String& label, bool active, std::function<void()> onClick)
+    auto addCard = [this](const juce::String& label, GearCardButton::Kind kind, juce::Colour accent, bool active, std::function<void()> onClick)
     {
-        auto btn = std::make_unique<juce::TextButton>(label);
+        auto btn = std::make_unique<GearCardButton>(label, kind, accent);
         btn->setToggleState(active, juce::dontSendNotification);
         btn->onClick = std::move(onClick);
         gearGridContainer.addAndMakeVisible(*btn);
@@ -297,17 +378,25 @@ void AmplifierView::rebuildGearBrowser()
 
     if (gearTab == GearTab::Amps)
     {
-        const char* keys[8] = {
-            "amp.model.clean", "amp.model.twin_jazz", "amp.model.crunch", "amp.model.blues_tweed",
-            "amp.model.classic_rock", "amp.model.british_80s", "amp.model.high_gain", "amp.model.modern_metal"
+        const char* keys[12] = {
+            "amp.model.clean", "amp.model.twin_jazz", "amp.model.blackface_clean",
+            "amp.model.crunch", "amp.model.blues_tweed", "amp.model.ac30_chime",
+            "amp.model.classic_rock", "amp.model.british_80s", "amp.model.plexi_lead",
+            "amp.model.high_gain", "amp.model.recto_heavy", "amp.model.modern_metal"
+        };
+        const juce::Colour cols[12] = {
+            juce::Colour(0xFFC0C8D4), juce::Colour(0xFF9FB3C8), juce::Colour(0xFF8AA8C7),
+            juce::Colour(0xFFD4AF63), juce::Colour(0xFFC98B3B), juce::Colour(0xFFB85D3B),
+            juce::Colour(0xFFD4AF63), juce::Colour(0xFFB99347), juce::Colour(0xFFC79C42),
+            juce::Colour(0xFFC83E2B), juce::Colour(0xFFB8292F), juce::Colour(0xFFE04819)
         };
         const int cur = static_cast<int>(audioEngine.getAmplifier().getModel());
-        for (int i = 0; i < 8; ++i)
+        for (int i = 0; i < 12; ++i)
         {
             const auto title = tr(keys[i]);
             if (q.isEmpty() || title.toLowerCase().contains(q))
             {
-                addCard(title, i == cur, [this, i]
+                addCard(title, GearCardButton::Kind::Amp, cols[i], i == cur, [this, i]
                 {
                     audioEngine.getAmplifier().setModel(static_cast<AmpModel>(i));
                     setStageMode(StageMode::AmpHead);
@@ -318,12 +407,14 @@ void AmplifierView::rebuildGearBrowser()
     }
     else if (gearTab == GearTab::Pedals)
     {
-        for (int i = 0; i <= static_cast<int>(EffectType::Wah); ++i)
+        for (int i = 0; i <= static_cast<int>(EffectType::TapeEcho); ++i)
         {
-            const auto title = tr(getEffectNameKey(static_cast<EffectType>(i)));
+            const auto type = static_cast<EffectType>(i);
+            const auto title = tr(getEffectNameKey(type));
             if (q.isEmpty() || title.toLowerCase().contains(q))
             {
-                addCard("+ " + title, false, [this, i]
+                const juce::Colour col = (i % 3 == 0) ? Theme::accentOrange : (i % 3 == 1 ? juce::Colour(0xFF2E7D32) : juce::Colour(0xFF1E5F9E));
+                addCard("+ " + title, GearCardButton::Kind::Pedal, col, false, [this, i]
                 {
                     selectedChainIndex = audioEngine.getEffectsChain().addEffect(static_cast<EffectType>(i));
                     setStageMode(StageMode::Pedalboard);
@@ -335,17 +426,19 @@ void AmplifierView::rebuildGearBrowser()
     }
     else
     {
-        const char* cabKeys[6] = {
-            "cab.builtin_1x12", "cab.builtin_1x12_tweed", "cab.builtin_2x12",
-            "cab.builtin_2x12_boutique", "cab.builtin_4x12_classic", "cab.builtin_4x12_modern"
+        const char* cabKeys[10] = {
+            "cab.builtin_1x12", "cab.builtin_1x12_tweed", "cab.builtin_1x12_alnico",
+            "cab.builtin_2x12", "cab.builtin_2x12_boutique", "cab.builtin_2x12_jazz",
+            "cab.builtin_4x12_classic", "cab.builtin_4x12_green", "cab.builtin_4x12_metal",
+            "cab.builtin_4x12_modern"
         };
         const int cur = static_cast<int>(audioEngine.getCabinet().getSelectedCabinet());
-        for (int i = 0; i < 6; ++i)
+        for (int i = 0; i < 10; ++i)
         {
             const auto title = tr(cabKeys[i]);
             if (q.isEmpty() || title.toLowerCase().contains(q))
             {
-                addCard(title, i == cur, [this, i]
+                addCard(title, GearCardButton::Kind::Cab, Theme::accentOrange, i == cur, [this, i]
                 {
                     audioEngine.getCabinet().selectBuiltinCabinet(static_cast<BuiltinCabinet>(i));
                     setStageMode(StageMode::CabinetMixer);
@@ -357,7 +450,7 @@ void AmplifierView::rebuildGearBrowser()
 
     const int w = juce::jmax(220, gearViewport.getWidth() - 14);
     const int cardW = (w - 14) / 2;
-    const int cardH = 44;
+    const int cardH = 62;
     const int rows = (static_cast<int>(gearCards.size()) + 1) / 2;
     gearGridContainer.setSize(w, juce::jmax(200, rows * (cardH + 8) + 8));
 
@@ -448,22 +541,26 @@ void AmplifierView::rebuildSignalFlow()
         flowPedalButtons.push_back(std::move(btn));
     }
 
-    const char* ampKeys[8] = {
-        "amp.model.clean", "amp.model.twin_jazz", "amp.model.crunch", "amp.model.blues_tweed",
-        "amp.model.classic_rock", "amp.model.british_80s", "amp.model.high_gain", "amp.model.modern_metal"
+    const char* ampKeys[12] = {
+        "amp.model.clean", "amp.model.twin_jazz", "amp.model.blackface_clean",
+        "amp.model.crunch", "amp.model.blues_tweed", "amp.model.ac30_chime",
+        "amp.model.classic_rock", "amp.model.british_80s", "amp.model.plexi_lead",
+        "amp.model.high_gain", "amp.model.recto_heavy", "amp.model.modern_metal"
     };
-    const int ampIdx = juce::jlimit(0, 7, static_cast<int>(audioEngine.getAmplifier().getModel()));
+    const int ampIdx = juce::jlimit(0, 11, static_cast<int>(audioEngine.getAmplifier().getModel()));
     flowAmpBtn.setButtonText(tr(ampKeys[ampIdx]));
     flowAmpBtn.setToggleState(!audioEngine.getAmplifier().isBypassed(), juce::dontSendNotification);
 
-    const char* cabKeys[6] = {
-        "cab.builtin_1x12", "cab.builtin_1x12_tweed", "cab.builtin_2x12",
-        "cab.builtin_2x12_boutique", "cab.builtin_4x12_classic", "cab.builtin_4x12_modern"
+    const char* cabKeys[10] = {
+        "cab.builtin_1x12", "cab.builtin_1x12_tweed", "cab.builtin_1x12_alnico",
+        "cab.builtin_2x12", "cab.builtin_2x12_boutique", "cab.builtin_2x12_jazz",
+        "cab.builtin_4x12_classic", "cab.builtin_4x12_green", "cab.builtin_4x12_metal",
+        "cab.builtin_4x12_modern"
     };
     const auto cabType = audioEngine.getCabinet().getSelectedCabinet();
     flowCabBtn.setButtonText(cabType == BuiltinCabinet::CustomIR
                                  ? audioEngine.getCabinet().getCustomIrFile().getFileNameWithoutExtension()
-                                 : tr(cabKeys[juce::jlimit(0, 5, static_cast<int>(cabType))]));
+                                 : tr(cabKeys[juce::jlimit(0, 9, static_cast<int>(cabType))]));
     flowCabBtn.setToggleState(!audioEngine.getCabinet().isBypassed(), juce::dontSendNotification);
 
     resized();
@@ -501,13 +598,15 @@ void AmplifierView::refreshFromEngine()
     outputGainKnob.slider.setValue(audioEngine.getOutputGainDb(), juce::dontSendNotification);
     masterVolKnob.slider.setValue(audioEngine.getMasterVolume() * 100.0, juce::dontSendNotification);
 
-    const char* cabKeys[6] = {
-        "cab.builtin_1x12", "cab.builtin_1x12_tweed", "cab.builtin_2x12",
-        "cab.builtin_2x12_boutique", "cab.builtin_4x12_classic", "cab.builtin_4x12_modern"
+    const char* cabKeys[10] = {
+        "cab.builtin_1x12", "cab.builtin_1x12_tweed", "cab.builtin_1x12_alnico",
+        "cab.builtin_2x12", "cab.builtin_2x12_boutique", "cab.builtin_2x12_jazz",
+        "cab.builtin_4x12_classic", "cab.builtin_4x12_green", "cab.builtin_4x12_metal",
+        "cab.builtin_4x12_modern"
     };
     cabStatusLabel.setText(cab.getSelectedCabinet() == BuiltinCabinet::CustomIR
                                ? tr("cab.custom_ir", cab.getCustomIrFile().getFileName())
-                               : tr(cabKeys[juce::jlimit(0, 5, static_cast<int>(cab.getSelectedCabinet()))]),
+                               : tr(cabKeys[juce::jlimit(0, 9, static_cast<int>(cab.getSelectedCabinet()))]),
                            juce::dontSendNotification);
 
     updatingUi = false;
@@ -557,11 +656,13 @@ void AmplifierView::paint(juce::Graphics& g)
             g.drawHorizontalLine(static_cast<int>(y), grille.getX() + 4.0f, grille.getRight() - 4.0f);
 
         // Big Center MC AMP Script Emblem
-        const char* ampKeys[8] = {
-            "amp.model.clean", "amp.model.twin_jazz", "amp.model.crunch", "amp.model.blues_tweed",
-            "amp.model.classic_rock", "amp.model.british_80s", "amp.model.high_gain", "amp.model.modern_metal"
+        const char* ampKeys[12] = {
+            "amp.model.clean", "amp.model.twin_jazz", "amp.model.blackface_clean",
+            "amp.model.crunch", "amp.model.blues_tweed", "amp.model.ac30_chime",
+            "amp.model.classic_rock", "amp.model.british_80s", "amp.model.plexi_lead",
+            "amp.model.high_gain", "amp.model.recto_heavy", "amp.model.modern_metal"
         };
-        const int ampIdx = juce::jlimit(0, 7, static_cast<int>(audioEngine.getAmplifier().getModel()));
+        const int ampIdx = juce::jlimit(0, 11, static_cast<int>(audioEngine.getAmplifier().getModel()));
         g.setColour(juce::Colours::white.withAlpha(0.92f));
         g.setFont(juce::FontOptions(28.0f, juce::Font::bold));
         g.drawText("MC AMP  -  " + tr(ampKeys[ampIdx]).toUpperCase(), grille, juce::Justification::centred, false);
@@ -603,7 +704,7 @@ void AmplifierView::paint(juce::Graphics& g)
         for (float y = wood.getY() + 18.0f; y < wood.getBottom(); y += 26.0f)
             g.drawHorizontalLine(static_cast<int>(y), wood.getX() + 4.0f, wood.getRight() - 4.0f);
     }
-    else
+    else if (stageMode == StageMode::CabinetMixer)
     {
         // Cabinet & 3D Speaker Cone Visual
         auto cabVisual = stageBox.reduced(14.0f).removeFromLeft(stageBox.getWidth() * 0.44f);
@@ -620,6 +721,53 @@ void AmplifierView::paint(juce::Graphics& g)
         g.drawEllipse(cone, 2.0f);
         g.setColour(juce::Colour(0xFF101216));
         g.fillEllipse(cone.reduced(sz * 0.34f));
+    }
+    else
+    {
+        // Stage 4: Real-Time Guitar Tuner
+        const auto& tuner = audioEngine.getTuner();
+        const auto note = tuner.getNoteName();
+        const float cents = tuner.getCents();
+        const float freq = tuner.getFrequencyHz();
+        const bool active = tuner.getMidiNote() >= 0;
+        const bool inTune = active && std::abs(cents) <= 5.0f;
+
+        auto tBox = stageBox.reduced(30.0f, 20.0f);
+        g.setColour(juce::Colour(0xFF13161C));
+        g.fillRoundedRectangle(tBox, 10.0f);
+        g.setColour(inTune ? Theme::meterGreen : Theme::borderStrong);
+        g.drawRoundedRectangle(tBox, 10.0f, 1.5f);
+
+        // Big Note Display
+        g.setColour(inTune ? Theme::meterGreen : (active ? Theme::accentOrange : Theme::textMuted));
+        g.setFont(juce::FontOptions(64.0f, juce::Font::bold));
+        g.drawText(note, tBox.withTrimmedBottom(tBox.getHeight() * 0.42f), juce::Justification::centred, false);
+
+        // Frequency & Cents readout
+        g.setColour(Theme::textSecondary);
+        g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
+        const juce::String sub = active
+            ? (juce::String(freq, 1) + " Hz   |   " + (cents >= 0 ? "+" : "") + juce::String(cents, 1) + " cents")
+            : tr("studio.tuner_play");
+        g.drawText(sub, tBox.withTrimmedTop(tBox.getHeight() * 0.48f).removeFromTop(26.0f), juce::Justification::centred, false);
+
+        // LED Tuning Meter Bar (-50 to +50 cents)
+        auto meterBar = tBox.withTrimmedTop(tBox.getHeight() * 0.68f).removeFromTop(24.0f).reduced(60.0f, 0.0f);
+        const int numLeds = 21;
+        const float ledW = (meterBar.getWidth() - (numLeds - 1) * 4.0f) / numLeds;
+        const int activeLed = active ? juce::jlimit(0, numLeds - 1, static_cast<int>(std::round(((cents + 50.0f) / 100.0f) * (numLeds - 1)))) : -1;
+        for (int i = 0; i < numLeds; ++i)
+        {
+            auto ledRect = juce::Rectangle<float>(meterBar.getX() + i * (ledW + 4.0f), meterBar.getY(), ledW, meterBar.getHeight());
+            const bool isCenter = (i == numLeds / 2);
+            juce::Colour col = Theme::bgDarkest;
+            if (i == activeLed)
+                col = isCenter ? Theme::meterGreen : Theme::accentOrange;
+            else if (isCenter)
+                col = Theme::meterGreen.withAlpha(0.25f);
+            g.setColour(col);
+            g.fillRoundedRectangle(ledRect, 3.0f);
+        }
     }
 
     g.setColour(Theme::borderSubtle);
@@ -662,13 +810,15 @@ void AmplifierView::resized()
 
     // Top Studio Strip: Preset + Stage Switcher + Live Value
     auto topStrip = area.removeFromTop(30);
-    presetCombo.setBounds(topStrip.removeFromLeft(210));
-    topStrip.removeFromLeft(10);
-    stageAmpBtn.setBounds(topStrip.removeFromLeft(125));
-    topStrip.removeFromLeft(6);
-    stagePedalBtn.setBounds(topStrip.removeFromLeft(125));
-    topStrip.removeFromLeft(6);
-    stageCabBtn.setBounds(topStrip.removeFromLeft(140));
+    presetCombo.setBounds(topStrip.removeFromLeft(185));
+    topStrip.removeFromLeft(8);
+    stageAmpBtn.setBounds(topStrip.removeFromLeft(110));
+    topStrip.removeFromLeft(5);
+    stagePedalBtn.setBounds(topStrip.removeFromLeft(105));
+    topStrip.removeFromLeft(5);
+    stageCabBtn.setBounds(topStrip.removeFromLeft(120));
+    topStrip.removeFromLeft(5);
+    stageTunerBtn.setBounds(topStrip.removeFromLeft(115));
     liveReadoutLabel.setBounds(topStrip);
 
     area.removeFromTop(8);
@@ -725,7 +875,7 @@ void AmplifierView::resized()
             x += pedalW + gap;
         }
     }
-    else
+    else if (stageMode == StageMode::CabinetMixer)
     {
         auto mixArea = area.reduced(18);
         mixArea.removeFromLeft(static_cast<int>(area.getWidth() * 0.46f));

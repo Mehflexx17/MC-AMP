@@ -57,29 +57,29 @@ void AmplifierEngine::updateFiltersIfNeeded() noexcept
     switch (static_cast<AmpModel>(m))
     {
         case AmpModel::Clean:
-            hpfFreq = 55.0f; preMidFreq = 650.0f; preMidGain = -1.5f; lpfFreq = 9500.0f;
-            break;
+            hpfFreq = 55.0f; preMidFreq = 650.0f; preMidGain = -1.5f; lpfFreq = 9500.0f; break;
         case AmpModel::TwinJazz:
-            hpfFreq = 50.0f; preMidFreq = 520.0f; preMidGain = -2.5f; lpfFreq = 8600.0f;
-            break;
+            hpfFreq = 50.0f; preMidFreq = 520.0f; preMidGain = -2.5f; lpfFreq = 8600.0f; break;
+        case AmpModel::BlackfaceClean:
+            hpfFreq = 60.0f; preMidFreq = 700.0f; preMidGain = -3.0f; lpfFreq = 9800.0f; break;
         case AmpModel::Crunch:
-            hpfFreq = 75.0f; preMidFreq = 900.0f; preMidGain = 2.5f; lpfFreq = 7800.0f;
-            break;
+            hpfFreq = 75.0f; preMidFreq = 900.0f; preMidGain = 2.5f; lpfFreq = 7800.0f; break;
         case AmpModel::BluesTweed:
-            hpfFreq = 70.0f; preMidFreq = 780.0f; preMidGain = 3.2f; lpfFreq = 7400.0f;
-            break;
+            hpfFreq = 70.0f; preMidFreq = 780.0f; preMidGain = 3.2f; lpfFreq = 7400.0f; break;
+        case AmpModel::Ac30Chime:
+            hpfFreq = 80.0f; preMidFreq = 1350.0f; preMidGain = 4.0f; lpfFreq = 8500.0f; break;
         case AmpModel::ClassicRock:
-            hpfFreq = 85.0f; preMidFreq = 1050.0f; preMidGain = 4.5f; lpfFreq = 7000.0f;
-            break;
+            hpfFreq = 85.0f; preMidFreq = 1050.0f; preMidGain = 4.5f; lpfFreq = 7000.0f; break;
         case AmpModel::British80s:
-            hpfFreq = 95.0f; preMidFreq = 1150.0f; preMidGain = 5.5f; lpfFreq = 6900.0f;
-            break;
+            hpfFreq = 95.0f; preMidFreq = 1150.0f; preMidGain = 5.5f; lpfFreq = 6900.0f; break;
+        case AmpModel::PlexiLead:
+            hpfFreq = 90.0f; preMidFreq = 1100.0f; preMidGain = 5.0f; lpfFreq = 7200.0f; break;
         case AmpModel::HighGain:
-            hpfFreq = 110.0f; preMidFreq = 1200.0f; preMidGain = 6.0f; lpfFreq = 6500.0f;
-            break;
+            hpfFreq = 110.0f; preMidFreq = 1200.0f; preMidGain = 6.0f; lpfFreq = 6500.0f; break;
+        case AmpModel::RectoHeavy:
+            hpfFreq = 120.0f; preMidFreq = 1000.0f; preMidGain = 4.0f; lpfFreq = 6400.0f; break;
         case AmpModel::ModernMetal:
-            hpfFreq = 135.0f; preMidFreq = 1450.0f; preMidGain = 7.5f; lpfFreq = 6800.0f;
-            break;
+            hpfFreq = 135.0f; preMidFreq = 1450.0f; preMidGain = 7.5f; lpfFreq = 6800.0f; break;
     }
 
     for (auto& ch : channels)
@@ -113,51 +113,29 @@ void AmplifierEngine::process(float* left, float* right, int numSamples) noexcep
     switch (static_cast<AmpModel>(m))
     {
         case AmpModel::Clean:
-            preDrive = 0.8f + gNorm * 2.2f;
-            stage2Drive = 0.9f;
-            asymBias = 0.04f;
-            break;
+            preDrive = 0.8f + gNorm * 2.2f; stage2Drive = 0.9f; asymBias = 0.04f; break;
         case AmpModel::TwinJazz:
-            preDrive = 0.7f + gNorm * 1.8f;
-            stage2Drive = 0.85f;
-            asymBias = 0.03f;
-            break;
+            preDrive = 0.7f + gNorm * 1.8f; stage2Drive = 0.85f; asymBias = 0.03f; break;
+        case AmpModel::BlackfaceClean:
+            preDrive = 0.9f + gNorm * 2.6f; stage2Drive = 1.0f; asymBias = 0.05f; break;
         case AmpModel::Crunch:
-            preDrive = 1.5f + gNorm * 6.5f;
-            stage2Drive = 1.4f + gNorm * 1.5f;
-            asymBias = 0.12f;
-            twoStage = true;
-            break;
+            preDrive = 1.5f + gNorm * 6.5f; stage2Drive = 1.4f + gNorm * 1.5f; asymBias = 0.12f; twoStage = true; break;
         case AmpModel::BluesTweed:
-            preDrive = 1.8f + gNorm * 7.5f;
-            stage2Drive = 1.5f + gNorm * 1.8f;
-            asymBias = 0.15f;
-            twoStage = true;
-            break;
+            preDrive = 1.8f + gNorm * 7.5f; stage2Drive = 1.5f + gNorm * 1.8f; asymBias = 0.15f; twoStage = true; break;
+        case AmpModel::Ac30Chime:
+            preDrive = 1.6f + gNorm * 7.0f; stage2Drive = 1.45f + gNorm * 1.6f; asymBias = 0.10f; twoStage = true; break;
         case AmpModel::ClassicRock:
-            preDrive = 2.2f + gNorm * 10.5f;
-            stage2Drive = 1.8f + gNorm * 2.6f;
-            asymBias = 0.16f;
-            twoStage = true;
-            break;
+            preDrive = 2.2f + gNorm * 10.5f; stage2Drive = 1.8f + gNorm * 2.6f; asymBias = 0.16f; twoStage = true; break;
         case AmpModel::British80s:
-            preDrive = 2.8f + gNorm * 14.0f;
-            stage2Drive = 2.1f + gNorm * 3.4f;
-            asymBias = 0.18f;
-            twoStage = true;
-            break;
+            preDrive = 2.8f + gNorm * 14.0f; stage2Drive = 2.1f + gNorm * 3.4f; asymBias = 0.18f; twoStage = true; break;
+        case AmpModel::PlexiLead:
+            preDrive = 2.5f + gNorm * 12.5f; stage2Drive = 2.0f + gNorm * 3.0f; asymBias = 0.17f; twoStage = true; break;
         case AmpModel::HighGain:
-            preDrive = 3.5f + gNorm * 18.0f;
-            stage2Drive = 2.4f + gNorm * 4.5f;
-            asymBias = 0.20f;
-            twoStage = true;
-            break;
+            preDrive = 3.5f + gNorm * 18.0f; stage2Drive = 2.4f + gNorm * 4.5f; asymBias = 0.20f; twoStage = true; break;
+        case AmpModel::RectoHeavy:
+            preDrive = 4.0f + gNorm * 21.0f; stage2Drive = 2.7f + gNorm * 5.2f; asymBias = 0.18f; twoStage = true; break;
         case AmpModel::ModernMetal:
-            preDrive = 4.5f + gNorm * 24.0f;
-            stage2Drive = 3.0f + gNorm * 6.0f;
-            asymBias = 0.14f;
-            twoStage = true;
-            break;
+            preDrive = 4.5f + gNorm * 24.0f; stage2Drive = 3.0f + gNorm * 6.0f; asymBias = 0.14f; twoStage = true; break;
     }
 
     const float masterGain = 0.15f + mNorm * 1.45f;
@@ -218,7 +196,7 @@ void AmplifierEngine::fromJson(const juce::var& v)
     if (auto* obj = v.getDynamicObject())
     {
         if (obj->hasProperty("model"))
-            setModel(static_cast<AmpModel>(juce::jlimit(0, 7, static_cast<int>(obj->getProperty("model")))));
+            setModel(static_cast<AmpModel>(juce::jlimit(0, 11, static_cast<int>(obj->getProperty("model")))));
         if (obj->hasProperty("bypassed"))
             setBypassed(static_cast<bool>(obj->getProperty("bypassed")));
         if (obj->hasProperty("gain"))     setGain(static_cast<float>(obj->getProperty("gain")));

@@ -12,9 +12,13 @@ enum class BuiltinCabinet
 {
     Cab1x12Vintage = 0,
     Cab1x12Tweed,
+    Cab1x12Alnico,
     Cab2x12Studio,
     Cab2x12Boutique,
+    Cab2x12Jazz,
     Cab4x12Classic,
+    Cab4x12Green,
+    Cab4x12Metal,
     Cab4x12Modern,
     CustomIR
 };

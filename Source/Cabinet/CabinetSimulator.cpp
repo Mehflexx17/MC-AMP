@@ -60,42 +60,26 @@ juce::AudioBuffer<float> CabinetSimulator::synthesiseCabinetIr(BuiltinCabinet ca
     switch (cab)
     {
         case BuiltinCabinet::Cab1x12Vintage:
-            hpf.setHighPass(sampleRate, 95.0f, 0.9f);
-            resonance.setPeaking(sampleRate, 165.0f, 2.2f, 4.5f);
-            notch.setPeaking(sampleRate, 1850.0f, 2.5f, -3.5f);
-            lpf.setLowPass(sampleRate, 4600.0f, 0.85f);
-            break;
+            hpf.setHighPass(sampleRate, 95.0f, 0.9f); resonance.setPeaking(sampleRate, 165.0f, 2.2f, 4.5f); notch.setPeaking(sampleRate, 1850.0f, 2.5f, -3.5f); lpf.setLowPass(sampleRate, 4600.0f, 0.85f); break;
         case BuiltinCabinet::Cab1x12Tweed:
-            hpf.setHighPass(sampleRate, 105.0f, 0.95f);
-            resonance.setPeaking(sampleRate, 185.0f, 2.0f, 4.0f);
-            notch.setPeaking(sampleRate, 2100.0f, 2.2f, -2.5f);
-            lpf.setLowPass(sampleRate, 4300.0f, 0.85f);
-            break;
+            hpf.setHighPass(sampleRate, 105.0f, 0.95f); resonance.setPeaking(sampleRate, 185.0f, 2.0f, 4.0f); notch.setPeaking(sampleRate, 2100.0f, 2.2f, -2.5f); lpf.setLowPass(sampleRate, 4300.0f, 0.85f); break;
+        case BuiltinCabinet::Cab1x12Alnico:
+            hpf.setHighPass(sampleRate, 90.0f, 0.9f); resonance.setPeaking(sampleRate, 150.0f, 1.9f, 3.8f); notch.setPeaking(sampleRate, 2600.0f, 2.0f, -2.0f); lpf.setLowPass(sampleRate, 5100.0f, 0.85f); break;
         case BuiltinCabinet::Cab2x12Studio:
-            hpf.setHighPass(sampleRate, 80.0f, 0.85f);
-            resonance.setPeaking(sampleRate, 135.0f, 1.8f, 3.5f);
-            notch.setPeaking(sampleRate, 2400.0f, 2.0f, -2.5f);
-            lpf.setLowPass(sampleRate, 5200.0f, 0.8f);
-            break;
+            hpf.setHighPass(sampleRate, 80.0f, 0.85f); resonance.setPeaking(sampleRate, 135.0f, 1.8f, 3.5f); notch.setPeaking(sampleRate, 2400.0f, 2.0f, -2.5f); lpf.setLowPass(sampleRate, 5200.0f, 0.8f); break;
         case BuiltinCabinet::Cab2x12Boutique:
-            hpf.setHighPass(sampleRate, 76.0f, 0.9f);
-            resonance.setPeaking(sampleRate, 145.0f, 2.0f, 4.2f);
-            notch.setPeaking(sampleRate, 1600.0f, 2.0f, -3.0f);
-            lpf.setLowPass(sampleRate, 5500.0f, 0.82f);
-            break;
+            hpf.setHighPass(sampleRate, 76.0f, 0.9f); resonance.setPeaking(sampleRate, 145.0f, 2.0f, 4.2f); notch.setPeaking(sampleRate, 1600.0f, 2.0f, -3.0f); lpf.setLowPass(sampleRate, 5500.0f, 0.82f); break;
+        case BuiltinCabinet::Cab2x12Jazz:
+            hpf.setHighPass(sampleRate, 68.0f, 0.8f); resonance.setPeaking(sampleRate, 125.0f, 1.6f, 2.8f); notch.setPeaking(sampleRate, 3200.0f, 2.0f, -1.8f); lpf.setLowPass(sampleRate, 6200.0f, 0.78f); break;
         case BuiltinCabinet::Cab4x12Classic:
-            hpf.setHighPass(sampleRate, 72.0f, 1.0f);
-            resonance.setPeaking(sampleRate, 115.0f, 2.0f, 5.0f);
-            notch.setPeaking(sampleRate, 1400.0f, 2.2f, -3.0f);
-            lpf.setLowPass(sampleRate, 4900.0f, 0.9f);
-            break;
+            hpf.setHighPass(sampleRate, 72.0f, 1.0f); resonance.setPeaking(sampleRate, 115.0f, 2.0f, 5.0f); notch.setPeaking(sampleRate, 1400.0f, 2.2f, -3.0f); lpf.setLowPass(sampleRate, 4900.0f, 0.9f); break;
+        case BuiltinCabinet::Cab4x12Green:
+            hpf.setHighPass(sampleRate, 78.0f, 1.0f); resonance.setPeaking(sampleRate, 125.0f, 2.1f, 4.6f); notch.setPeaking(sampleRate, 1250.0f, 2.0f, -3.4f); lpf.setLowPass(sampleRate, 4700.0f, 0.92f); break;
+        case BuiltinCabinet::Cab4x12Metal:
+            hpf.setHighPass(sampleRate, 84.0f, 1.05f); resonance.setPeaking(sampleRate, 110.0f, 2.3f, 5.2f); notch.setPeaking(sampleRate, 1050.0f, 1.9f, -4.0f); lpf.setLowPass(sampleRate, 5600.0f, 0.95f); break;
         case BuiltinCabinet::Cab4x12Modern:
         default:
-            hpf.setHighPass(sampleRate, 88.0f, 1.1f);
-            resonance.setPeaking(sampleRate, 105.0f, 2.4f, 4.8f);
-            notch.setPeaking(sampleRate, 950.0f, 1.8f, -4.2f);
-            lpf.setLowPass(sampleRate, 5800.0f, 0.95f);
-            break;
+            hpf.setHighPass(sampleRate, 88.0f, 1.1f); resonance.setPeaking(sampleRate, 105.0f, 2.4f, 4.8f); notch.setPeaking(sampleRate, 950.0f, 1.8f, -4.2f); lpf.setLowPass(sampleRate, 5800.0f, 0.95f); break;
     }
 
     auto* data = ir.getWritePointer(0);
@@ -202,7 +186,7 @@ void CabinetSimulator::fromJson(const juce::var& v)
         }
         else
         {
-            selectBuiltinCabinet(static_cast<BuiltinCabinet>(juce::jlimit(0, 5, cabIdx)));
+            selectBuiltinCabinet(static_cast<BuiltinCabinet>(juce::jlimit(0, 9, cabIdx)));
         }
     }
 }

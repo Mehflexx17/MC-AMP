@@ -224,4 +224,48 @@ private:
     float env = 0.0f;
 };
 
+class CleanBoostEffect final : public EffectBase
+{
+public:
+    CleanBoostEffect();
+    juce::String getNameKey() const override { return "fx.clean_boost"; }
+    juce::String getDescriptionKey() const override { return "fx.clean_boost.desc"; }
+    void prepare(double sr, int maxBlock) override;
+    void reset() override;
+    void process(float* left, float* right, int numSamples) noexcept override;
+private:
+    std::array<dsp::Biquad, 2> midBoost;
+};
+
+class OctaverEffect final : public EffectBase
+{
+public:
+    OctaverEffect();
+    juce::String getNameKey() const override { return "fx.octaver"; }
+    juce::String getDescriptionKey() const override { return "fx.octaver.desc"; }
+    void prepare(double sr, int maxBlock) override;
+    void reset() override;
+    void process(float* left, float* right, int numSamples) noexcept override;
+private:
+    float prevSample = 0.0f;
+    float subFlip = 1.0f;
+    std::array<dsp::Biquad, 2> subLpf;
+};
+
+class TapeEchoEffect final : public EffectBase
+{
+public:
+    TapeEchoEffect();
+    juce::String getNameKey() const override { return "fx.tape_echo"; }
+    juce::String getDescriptionKey() const override { return "fx.tape_echo.desc"; }
+    void prepare(double sr, int maxBlock) override;
+    void reset() override;
+    void process(float* left, float* right, int numSamples) noexcept override;
+private:
+    std::vector<float> bufL, bufR;
+    int writePos = 0;
+    float wowPhase = 0.0f;
+    std::array<dsp::Biquad, 2> tapeLpf;
+};
+
 } // namespace mcamp

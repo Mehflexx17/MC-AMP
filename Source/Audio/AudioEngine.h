@@ -4,6 +4,7 @@
 #include "Amplifier/AmplifierEngine.h"
 #include "Cabinet/CabinetSimulator.h"
 #include "Effects/EffectsChain.h"
+#include "DSP/TunerEngine.h"
 #include <atomic>
 #include <vector>
 
@@ -31,6 +32,9 @@ public:
 
     EffectsChain& getEffectsChain() noexcept { return effectsChain; }
     const EffectsChain& getEffectsChain() const noexcept { return effectsChain; }
+
+    TunerEngine& getTuner() noexcept { return tuner; }
+    const TunerEngine& getTuner() const noexcept { return tuner; }
 
     juce::String reconnectDevices();
     juce::String setAudioDeviceType(const juce::String& typeName);
@@ -83,6 +87,7 @@ private:
     AmplifierEngine amplifier;
     CabinetSimulator cabinet;
     EffectsChain effectsChain;
+    TunerEngine tuner;
     std::vector<float> workBufL;
     std::vector<float> workBufR;
 
