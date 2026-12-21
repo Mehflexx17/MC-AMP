@@ -1,0 +1,2 @@
+Bu klasöre 1 dakikalık tanıtım videonuzu **tanitim.mp4** adıyla koyun ve GitHub'a yükleyin (veya GitHub'da `docs/media` klasörüne "Add file > Upload files" ile yükleyin).
+`README.md` dosyası `docs/media/tanitim.mp4` dosyasını otomatik olarak GitHub proje ana sayfasında oynatacak şekilde yapılandırılmıştır.
