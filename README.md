@@ -7,7 +7,7 @@
 ---
 
 ## Tanıtım Videosu
-(docs/media/tanitim.png)
+(docs/media/tanitim.mp4)
 https://github.com/Mehflexx17/MC-AMP/raw/main/docs/media/tanitim.mp4
 
 
