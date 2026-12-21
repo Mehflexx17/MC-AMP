@@ -281,6 +281,13 @@ void LocalizationManager::initializeDictionaries()
     add("cab.mic_axis", "Eksen (Merkez-Kenar)", "Axis (Cap-Edge)");
     add("cab.mic_distance", "Mesafe (Yakın-Uzak)", "Distance (Close-Far)");
     add("cab.room_mix", "Stüdyo Odası", "Studio Room");
+    add("studio.load_backing", "Altyapı (MP3/WAV)", "Backing (MP3/WAV)");
+    add("studio.no_backing", "Altyapı Yok", "No Backing Track");
+    add("studio.backing_vol", "Altyapı Ses", "Track Vol");
+    add("studio.loop", "DÖNGÜ", "LOOP");
+    add("studio.rec_start", "KAYIT", "REC");
+    add("studio.rec_stop", "DURDUR", "STOP REC");
+    add("studio.rec_saved", "Kayıt kaydedildi: {0}", "Recording saved: {0}");
     add("studio.tab_amps", "AMFİLER", "AMPS");
     add("studio.tab_pedals", "PEDALLAR", "PEDALS");
     add("studio.tab_cabs", "KABİNLER", "CABS");

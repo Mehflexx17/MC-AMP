@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MC_AMP VERSION 1.5.0 LANGUAGES C CXX)
+project(MC_AMP VERSION 1.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -82,6 +82,8 @@ juce_add_gui_app(MC_AMP
     COMPANY_NAME "MC AMP Open Source"
     BUNDLE_ID "org.mcamp.standalone"
     VERSION "${PROJECT_VERSION}"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mca_icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mca_icon.png"
 )
 
 target_sources(MC_AMP

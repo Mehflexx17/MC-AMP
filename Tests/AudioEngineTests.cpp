@@ -16,6 +16,8 @@ public:
     {
         beginTest("Gain, Master Volume and Clipping Processing");
         AudioEngine engine;
+        engine.getAmplifier().setBypassed(true);
+        engine.getCabinet().setBypassed(true);
         engine.setInputGainDb(0.0f);
         engine.setOutputGainDb(0.0f);
         engine.setMasterVolume(0.5f);
@@ -55,6 +57,48 @@ public:
             for (const auto& n : names)
                 logMessage("  ASIO: " + n);
         }
+
+        beginTest("Backing track plays cleanly unaffected by guitar amp/effects + WAV recording");
+        auto wavTemp = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("mcamp_test_backing.wav");
+        {
+            wavTemp.deleteFile();
+            juce::WavAudioFormat wavFmt;
+            if (auto fos = std::unique_ptr<juce::FileOutputStream>(wavTemp.createOutputStream()))
+            {
+                if (auto writer = std::unique_ptr<juce::AudioFormatWriter>(wavFmt.createWriterFor(fos.get(), 48000.0, 2, 16, {}, 0)))
+                {
+                    fos.release();
+                    juce::AudioBuffer<float> tone(2, 512);
+                    for (int i = 0; i < 512; ++i)
+                    {
+                        tone.setSample(0, i, 0.5f);
+                        tone.setSample(1, i, 0.5f);
+                    }
+                    writer->writeFromAudioSampleBuffer(tone, 0, 512);
+                }
+            }
+        }
+
+        juce::String err;
+        expect(engine.loadBackingTrack(wavTemp, err));
+        expect(engine.hasBackingTrack());
+        engine.setBackingVolume(1.0f);
+        engine.setBackingPlaying(true);
+
+        // Even with input = 0 and amp gain = 10, backing track still outputs 0.5 cleanly
+        std::fill(inL.begin(), inL.end(), 0.0f);
+        std::fill(inR.begin(), inR.end(), 0.0f);
+        engine.getAmplifier().setGain(10.0f);
+
+        auto recTemp = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("mcamp_test_rec.wav");
+        expect(engine.startRecording(recTemp, err));
+        engine.audioDeviceIOCallbackWithContext(inPtrs, 2, outPtrs, 2, numSamples, ctx);
+        expectWithinAbsoluteError(outL[0], 0.5f, 0.05f);
+        engine.stopRecording();
+        expect(recTemp.existsAsFile());
+
+        wavTemp.deleteFile();
+        recTemp.deleteFile();
     }
 };
 

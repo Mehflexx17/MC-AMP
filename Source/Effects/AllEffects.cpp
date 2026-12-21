@@ -614,13 +614,13 @@ void VolumeEffect::process(float* left, float* right, int numSamples) noexcept
     }
 }
 
-// 15. Wah (Pedal + Auto-Wah Envelope)
+// 15. Wah (Warm Resonant Cry-Style Pedal + Auto-Wah Envelope)
 WahEffect::WahEffect() : EffectBase(EffectType::Wah)
 {
-    addParam("position", "Pedal", "",  0.0f, 1.0f, 0.5f, 0.02f);
-    addParam("auto",     "Auto",  "",  0.0f, 1.0f, 0.45f, 0.02f);
-    addParam("q",        "Q",     "",  1.5f, 8.0f, 3.8f, 0.1f);
-    addParam("mix",      "Mix",   "",  0.0f, 1.0f, 0.85f, 0.02f);
+    addParam("position", "Pedal", "",  0.0f, 1.0f, 0.50f, 0.02f);
+    addParam("auto",     "Auto",  "",  0.0f, 1.0f, 0.35f, 0.02f);
+    addParam("q",        "Q",     "",  1.2f, 6.0f, 2.8f,  0.1f);
+    addParam("mix",      "Mix",   "",  0.0f, 1.0f, 0.90f, 0.02f);
 }
 
 void WahEffect::prepare(double sr, int) { sampleRate = sr > 0.0 ? sr : 48000.0; reset(); }
@@ -634,8 +634,8 @@ void WahEffect::process(float* left, float* right, int numSamples) noexcept
     const float q = params[2].get();
     const float mix = params[3].get();
 
-    const float att = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.008f));
-    const float rel = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.090f));
+    const float att = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.010f));
+    const float rel = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.110f));
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -643,21 +643,19 @@ void WahEffect::process(float* left, float* right, int numSamples) noexcept
         const float coeff = (peak > env) ? att : rel;
         env = dsp::flushDenormal(peak + coeff * (env - peak));
 
-        const float sweep = juce::jlimit(0.0f, 1.0f, basePos + env * autoAmt * 3.5f);
-        const float freq = 350.0f + sweep * sweep * 1950.0f;
+        const float sweep = juce::jlimit(0.0f, 1.0f, basePos + env * autoAmt * 2.2f);
+        const float freq = 380.0f + sweep * sweep * 1720.0f;
 
-        if ((i & 7) == 0)
-        {
-            bpFilter[0].setBandPass(sampleRate, freq, q);
-            bpFilter[1].setBandPass(sampleRate, freq, q);
-        }
+        // Smooth peaking resonance preserves guitar body while delivering classic vocal wah sweep
+        bpFilter[0].setPeaking(sampleRate, freq, q, 14.0f);
+        bpFilter[1].setPeaking(sampleRate, freq, q, 14.0f);
 
-        const float wetL = bpFilter[0].process(left[i]) * 1.8f;
+        const float wetL = bpFilter[0].process(left[i]) * 0.72f;
         left[i] = juce::jlimit(-1.0f, 1.0f, left[i] * (1.0f - mix) + wetL * mix);
 
         if (right != nullptr)
         {
-            const float wetR = bpFilter[1].process(right[i]) * 1.8f;
+            const float wetR = bpFilter[1].process(right[i]) * 0.72f;
             right[i] = juce::jlimit(-1.0f, 1.0f, right[i] * (1.0f - mix) + wetR * mix);
         }
     }

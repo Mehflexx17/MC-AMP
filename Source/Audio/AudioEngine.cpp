@@ -7,7 +7,11 @@
 namespace mcamp
 {
 
-AudioEngine::AudioEngine() = default;
+AudioEngine::AudioEngine()
+{
+    workBufL.assign(4096, 0.0f);
+    workBufR.assign(4096, 0.0f);
+}
 
 AudioEngine::~AudioEngine()
 {
@@ -50,6 +54,8 @@ void AudioEngine::initialise()
 
 void AudioEngine::shutdown()
 {
+    stopRecording();
+    writerThread.stopThread(1500);
     saveAudioSetup();
     deviceManager.removeAudioCallback(this);
     deviceManager.removeChangeListener(this);
@@ -166,6 +172,138 @@ float AudioEngine::autoCalibrateNoiseGate()
     }
 
     return targetThreshDb;
+}
+
+bool AudioEngine::loadBackingTrack(const juce::File& file, juce::String& errorOut)
+{
+    if (!file.existsAsFile())
+    {
+        errorOut = tr("err.ir_load", file.getFileName());
+        return false;
+    }
+
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(fm.createReaderFor(file));
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+    {
+        errorOut = tr("err.ir_load", file.getFileName());
+        return false;
+    }
+
+    const double targetSr = activeSampleRate.load(std::memory_order_relaxed);
+    const int srcLen = static_cast<int>(reader->lengthInSamples);
+    const int srcChans = juce::jlimit(1, 2, static_cast<int>(reader->numChannels));
+
+    juce::AudioBuffer<float> rawBuf(srcChans, srcLen);
+    reader->read(&rawBuf, 0, srcLen, 0, true, srcChans > 1);
+
+    const double ratio = reader->sampleRate / (targetSr > 0.0 ? targetSr : 48000.0);
+    const int outLen = juce::jmax(1, static_cast<int>(std::ceil(static_cast<double>(srcLen) / ratio)));
+    auto resampled = std::make_shared<juce::AudioBuffer<float>>(2, outLen);
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const int srcCh = (srcChans > 1) ? ch : 0;
+        if (std::abs(ratio - 1.0) < 1.0e-4)
+        {
+            const int copyCount = juce::jmin(srcLen, outLen);
+            juce::FloatVectorOperations::copy(resampled->getWritePointer(ch), rawBuf.getReadPointer(srcCh), copyCount);
+        }
+        else
+        {
+            juce::LagrangeInterpolator interp;
+            interp.process(ratio, rawBuf.getReadPointer(srcCh), resampled->getWritePointer(ch), outLen);
+        }
+    }
+
+    {
+        const juce::SpinLock::ScopedLockType lock(backingLock);
+        backingBuffer = std::move(resampled);
+        backingPlayhead.store(0, std::memory_order_relaxed);
+        backingPlaying.store(false, std::memory_order_relaxed);
+        backingTrackName = file.getFileName();
+    }
+    return true;
+}
+
+void AudioEngine::stopBackingTrack() noexcept
+{
+    backingPlaying.store(false, std::memory_order_relaxed);
+    backingPlayhead.store(0, std::memory_order_relaxed);
+}
+
+bool AudioEngine::hasBackingTrack() const noexcept
+{
+    const juce::SpinLock::ScopedTryLockType lock(backingLock);
+    return lock.isLocked() && backingBuffer != nullptr && backingBuffer->getNumSamples() > 0;
+}
+
+double AudioEngine::getBackingPositionSeconds() const noexcept
+{
+    const double sr = activeSampleRate.load(std::memory_order_relaxed);
+    return sr > 0.0 ? static_cast<double>(backingPlayhead.load(std::memory_order_relaxed)) / sr : 0.0;
+}
+
+double AudioEngine::getBackingDurationSeconds() const noexcept
+{
+    const juce::SpinLock::ScopedTryLockType lock(backingLock);
+    if (!lock.isLocked() || backingBuffer == nullptr) return 0.0;
+    const double sr = activeSampleRate.load(std::memory_order_relaxed);
+    return sr > 0.0 ? static_cast<double>(backingBuffer->getNumSamples()) / sr : 0.0;
+}
+
+bool AudioEngine::startRecording(const juce::File& outputWavFile, juce::String& errorOut)
+{
+    stopRecording();
+    outputWavFile.getParentDirectory().createDirectory();
+    outputWavFile.deleteFile();
+
+    if (!writerThread.isThreadRunning())
+        writerThread.startThread();
+
+    auto fileStream = std::unique_ptr<juce::FileOutputStream>(outputWavFile.createOutputStream());
+    if (fileStream == nullptr || !fileStream->openedOk())
+    {
+        errorOut = "Could not open output file for recording.";
+        return false;
+    }
+
+    juce::WavAudioFormat wavFormat;
+    const double sr = activeSampleRate.load(std::memory_order_relaxed);
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wavFormat.createWriterFor(fileStream.get(), sr > 0.0 ? sr : 48000.0, 2, 24, {}, 0));
+
+    if (writer == nullptr)
+    {
+        errorOut = "Failed to initialize WAV writer.";
+        return false;
+    }
+
+    fileStream.release(); // writer owns the stream now
+    auto tw = std::make_unique<juce::AudioFormatWriter::ThreadedWriter>(writer.release(), writerThread, 32768);
+
+    {
+        const juce::SpinLock::ScopedLockType lock(recorderLock);
+        threadedWriter = std::move(tw);
+        recordedSamples.store(0, std::memory_order_relaxed);
+        lastRecordedFile = outputWavFile;
+        recordingActive.store(true, std::memory_order_release);
+    }
+    return true;
+}
+
+void AudioEngine::stopRecording()
+{
+    recordingActive.store(false, std::memory_order_release);
+    const juce::SpinLock::ScopedLockType lock(recorderLock);
+    threadedWriter.reset();
+}
+
+double AudioEngine::getRecordedSeconds() const noexcept
+{
+    const double sr = activeSampleRate.load(std::memory_order_relaxed);
+    return sr > 0.0 ? static_cast<double>(recordedSamples.load(std::memory_order_relaxed)) / sr : 0.0;
 }
 
 double AudioEngine::getCpuUsagePercent() const noexcept
@@ -302,13 +440,70 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
             const float sL = workBufL[static_cast<size_t>(i)] * outGain;
             const float sR = workBufR[static_cast<size_t>(i)] * outGain;
 
+            workBufL[static_cast<size_t>(i)] = sL;
+            workBufR[static_cast<size_t>(i)] = sR;
+        }
+
+        // Mix Backing Track AFTER pedals, amp & cabinet (completely unaffected by guitar DSP!)
+        if (backingPlaying.load(std::memory_order_relaxed))
+        {
+            const juce::SpinLock::ScopedTryLockType bLock(backingLock);
+            if (bLock.isLocked() && backingBuffer != nullptr && backingBuffer->getNumSamples() > 0)
+            {
+                const int total = backingBuffer->getNumSamples();
+                const float* bL = backingBuffer->getReadPointer(0);
+                const float* bR = backingBuffer->getNumChannels() > 1 ? backingBuffer->getReadPointer(1) : bL;
+                const float bVol = backingVolume.load(std::memory_order_relaxed);
+                int pos = backingPlayhead.load(std::memory_order_relaxed);
+                const bool loop = backingLooping.load(std::memory_order_relaxed);
+
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    if (pos >= total)
+                    {
+                        if (loop)
+                            pos = 0;
+                        else
+                        {
+                            backingPlaying.store(false, std::memory_order_relaxed);
+                            break;
+                        }
+                    }
+                    workBufL[static_cast<size_t>(i)] += bL[pos] * bVol;
+                    workBufR[static_cast<size_t>(i)] += bR[pos] * bVol;
+                    ++pos;
+                }
+                backingPlayhead.store(pos, std::memory_order_relaxed);
+            }
+        }
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float sL = juce::jlimit(-1.0f, 1.0f, workBufL[static_cast<size_t>(i)]);
+            const float sR = juce::jlimit(-1.0f, 1.0f, workBufR[static_cast<size_t>(i)]);
+
+            workBufL[static_cast<size_t>(i)] = sL;
+            workBufR[static_cast<size_t>(i)] = sR;
+
             const float absOutL = std::abs(sL);
             const float absOutR = std::abs(sR);
             if (absOutL > peakOutL) peakOutL = absOutL;
             if (absOutR > peakOutR) peakOutR = absOutR;
 
-            if (outL != nullptr) outL[i] = juce::jlimit(-1.0f, 1.0f, sL);
-            if (outR != nullptr) outR[i] = juce::jlimit(-1.0f, 1.0f, sR);
+            if (outL != nullptr) outL[i] = sL;
+            if (outR != nullptr) outR[i] = sR;
+        }
+
+        // Real-time safe WAV Recording
+        if (recordingActive.load(std::memory_order_acquire))
+        {
+            const juce::SpinLock::ScopedTryLockType rLock(recorderLock);
+            if (rLock.isLocked() && threadedWriter != nullptr)
+            {
+                const float* recPtrs[2] = { workBufL.data(), workBufR.data() };
+                threadedWriter->write(recPtrs, numSamples);
+                recordedSamples.fetch_add(numSamples, std::memory_order_relaxed);
+            }
         }
     }
     else

@@ -58,6 +58,8 @@ private:
     juce::Label liveReadoutLabel;
 
     // Stage 1: Realistic Amp Head controls
+    juce::TextButton ampPrevBtn { "<" };
+    juce::TextButton ampNextBtn { ">" };
     juce::TextButton ampBypassBtn;
     struct KnobUnit
     {
@@ -85,6 +87,16 @@ private:
     KnobUnit outputGainKnob;
     KnobUnit masterVolKnob;
 
+    // Studio Backing Track (MP3/WAV) & WAV Recorder Transport Bar
+    juce::TextButton loadBackingBtn;
+    juce::TextButton playBackingBtn { ">" };
+    juce::TextButton stopBackingBtn { "[]" };
+    juce::TextButton loopBackingBtn;
+    juce::Label backingInfoLabel;
+    juce::Slider backingVolSlider;
+    juce::TextButton recBtn;
+    juce::Label recTimerLabel;
+
     // Bottom: Visual Signal Chain Routing Strip
     std::vector<std::unique_ptr<juce::TextButton>> flowPedalButtons;
     juce::TextButton flowAmpBtn;
@@ -100,6 +112,8 @@ private:
     std::vector<std::unique_ptr<juce::Button>> gearCards;
 
     std::unique_ptr<juce::FileChooser> irChooser;
+    std::unique_ptr<juce::FileChooser> backingChooser;
+    std::unique_ptr<juce::FileChooser> recChooser;
     int selectedChainIndex = -1;
     bool updatingUi = false;
 

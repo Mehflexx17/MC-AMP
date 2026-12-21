@@ -114,6 +114,21 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     addAndMakeVisible(liveReadoutLabel);
 
     // Stage 1: Amp Head
+    ampPrevBtn.onClick = [this]
+    {
+        const int cur = static_cast<int>(audioEngine.getAmplifier().getModel());
+        audioEngine.getAmplifier().setModel(static_cast<AmpModel>((cur + 11) % 12));
+        refreshFromEngine();
+    };
+    ampNextBtn.onClick = [this]
+    {
+        const int cur = static_cast<int>(audioEngine.getAmplifier().getModel());
+        audioEngine.getAmplifier().setModel(static_cast<AmpModel>((cur + 1) % 12));
+        refreshFromEngine();
+    };
+    addAndMakeVisible(ampPrevBtn);
+    addAndMakeVisible(ampNextBtn);
+
     ampBypassBtn.setClickingTogglesState(true);
     ampBypassBtn.onClick = [this]
     {
@@ -125,8 +140,9 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     for (int i = 0; i < 6; ++i)
     {
         auto& k = ampKnobs[static_cast<size_t>(i)];
-        k.label.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        k.label.setColour(juce::Label::textColourId, juce::Colour(0xFF1A140B));
+        k.label.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+        k.label.setColour(juce::Label::textColourId, juce::Colours::white);
+        k.label.setColour(juce::Label::backgroundColourId, juce::Colour(0xFF1A1610));
         k.label.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(k.label);
 
@@ -285,6 +301,102 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     addAndMakeVisible(flowAmpBtn);
     addAndMakeVisible(flowCabBtn);
 
+    // Backing Track (MP3/WAV) & WAV Recorder Transport Bar
+    loadBackingBtn.onClick = [this]
+    {
+        backingChooser = std::make_unique<juce::FileChooser>(tr("studio.load_backing"), juce::File(), "*.wav;*.mp3;*.flac;*.aiff");
+        backingChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                    [this](const juce::FileChooser& fc)
+                                    {
+                                        auto f = fc.getResult();
+                                        if (f.existsAsFile())
+                                        {
+                                            juce::String err;
+                                            if (!audioEngine.loadBackingTrack(f, err))
+                                                liveReadoutLabel.setText(err, juce::dontSendNotification);
+                                            else
+                                                liveReadoutLabel.setText(f.getFileName(), juce::dontSendNotification);
+                                        }
+                                    });
+    };
+    addAndMakeVisible(loadBackingBtn);
+
+    playBackingBtn.onClick = [this]
+    {
+        if (audioEngine.hasBackingTrack())
+            audioEngine.setBackingPlaying(!audioEngine.isBackingPlaying());
+    };
+    addAndMakeVisible(playBackingBtn);
+
+    stopBackingBtn.onClick = [this] { audioEngine.stopBackingTrack(); };
+    addAndMakeVisible(stopBackingBtn);
+
+    loopBackingBtn.setToggleState(true, juce::dontSendNotification);
+    loopBackingBtn.onClick = [this]
+    {
+        audioEngine.setBackingLooping(!audioEngine.isBackingLooping());
+        loopBackingBtn.setToggleState(audioEngine.isBackingLooping(), juce::dontSendNotification);
+    };
+    addAndMakeVisible(loopBackingBtn);
+
+    backingInfoLabel.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+    backingInfoLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
+    addAndMakeVisible(backingInfoLabel);
+
+    backingVolSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    backingVolSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    backingVolSlider.setRange(0.0, 150.0, 1.0);
+    backingVolSlider.setValue(75.0, juce::dontSendNotification);
+    backingVolSlider.onValueChange = [this]
+    {
+        audioEngine.setBackingVolume(static_cast<float>(backingVolSlider.getValue() / 100.0));
+    };
+    addAndMakeVisible(backingVolSlider);
+
+    recBtn.onClick = [this]
+    {
+        if (audioEngine.isRecording())
+        {
+            audioEngine.stopRecording();
+            recBtn.setToggleState(false, juce::dontSendNotification);
+            recBtn.setButtonText(tr("studio.rec_start"));
+            liveReadoutLabel.setText(tr("studio.rec_saved", audioEngine.getLastRecordedFile().getFileName()),
+                                     juce::dontSendNotification);
+        }
+        else
+        {
+            auto defaultDir = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("MC AMP");
+            defaultDir.createDirectory();
+            auto defaultFile = defaultDir.getChildFile("MC_AMP_" + juce::Time::getCurrentTime().formatted("%Y%m%d_%H%M%S") + ".wav");
+            recChooser = std::make_unique<juce::FileChooser>(tr("studio.rec_start"), defaultFile, "*.wav");
+            recChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+                                    [this](const juce::FileChooser& fc)
+                                    {
+                                        auto f = fc.getResult();
+                                        if (f != juce::File())
+                                        {
+                                            juce::String err;
+                                            if (audioEngine.startRecording(f, err))
+                                            {
+                                                recBtn.setToggleState(true, juce::dontSendNotification);
+                                                recBtn.setButtonText(tr("studio.rec_stop"));
+                                            }
+                                            else
+                                            {
+                                                liveReadoutLabel.setText(err, juce::dontSendNotification);
+                                            }
+                                        }
+                                    });
+        }
+    };
+    addAndMakeVisible(recBtn);
+
+    recTimerLabel.setFont(juce::FontOptions(12.5f, juce::Font::bold));
+    recTimerLabel.setColour(juce::Label::textColourId, Theme::textPrimary);
+    recTimerLabel.setJustificationType(juce::Justification::centred);
+    recTimerLabel.setText("00:00", juce::dontSendNotification);
+    addAndMakeVisible(recTimerLabel);
+
     // Right Gear Browser
     gearSearchEditor.onTextChange = [this] { rebuildGearBrowser(); };
     addAndMakeVisible(gearSearchEditor);
@@ -321,6 +433,39 @@ void AmplifierView::timerCallback()
         audioEngine.getTuner().updatePitch();
         repaint();
     }
+
+    auto fmtSec = [](double s)
+    {
+        const int tot = juce::jmax(0, static_cast<int>(s));
+        return juce::String(tot / 60).paddedLeft('0', 2) + ":" + juce::String(tot % 60).paddedLeft('0', 2);
+    };
+
+    if (audioEngine.hasBackingTrack())
+    {
+        playBackingBtn.setButtonText(audioEngine.isBackingPlaying() ? "||" : ">");
+        playBackingBtn.setToggleState(audioEngine.isBackingPlaying(), juce::dontSendNotification);
+        backingInfoLabel.setText(audioEngine.getBackingTrackName() + "  "
+                                 + fmtSec(audioEngine.getBackingPositionSeconds()) + " / "
+                                 + fmtSec(audioEngine.getBackingDurationSeconds()),
+                                 juce::dontSendNotification);
+    }
+    else
+    {
+        playBackingBtn.setButtonText(">");
+        playBackingBtn.setToggleState(false, juce::dontSendNotification);
+        backingInfoLabel.setText(tr("studio.no_backing"), juce::dontSendNotification);
+    }
+
+    if (audioEngine.isRecording())
+    {
+        recTimerLabel.setColour(juce::Label::textColourId, Theme::meterRed);
+        recTimerLabel.setText("REC " + fmtSec(audioEngine.getRecordedSeconds()), juce::dontSendNotification);
+    }
+    else
+    {
+        recTimerLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
+        recTimerLabel.setText("00:00", juce::dontSendNotification);
+    }
 }
 
 void AmplifierView::changeListenerCallback(juce::ChangeBroadcaster* source)
@@ -343,6 +488,8 @@ void AmplifierView::setStageMode(StageMode mode)
     const bool isPed = (mode == StageMode::Pedalboard);
     const bool isCab = (mode == StageMode::CabinetMixer);
 
+    ampPrevBtn.setVisible(isAmp);
+    ampNextBtn.setVisible(isAmp);
     ampBypassBtn.setVisible(isAmp);
     for (auto& k : ampKnobs)
     {
@@ -384,6 +531,10 @@ void AmplifierView::updateTexts()
     stageCabBtn.setButtonText(tr("studio.stage_cab"));
     stageTunerBtn.setButtonText(tr("studio.stage_tuner"));
     autoGateBtn.setButtonText(tr("studio.auto_gate"));
+
+    loadBackingBtn.setButtonText(tr("studio.load_backing"));
+    loopBackingBtn.setButtonText(tr("studio.loop"));
+    recBtn.setButtonText(audioEngine.isRecording() ? tr("studio.rec_stop") : tr("studio.rec_start"));
 
     ampBypassBtn.setButtonText(tr("common.bypass"));
     ampKnobs[0].label.setText(tr("amp.gain"), juce::dontSendNotification);
@@ -687,9 +838,11 @@ void AmplifierView::paint(juce::Graphics& g)
     area.removeFromRight(10);
     area.removeFromTop(38); // top studio strip
 
-    // Bottom Signal Flow Box
-    auto flowBox = area.removeFromBottom(128).toFloat();
-    area.removeFromBottom(8);
+    // Bottom Signal Flow Box + Transport Bar
+    auto transportBar = area.removeFromBottom(36).toFloat();
+    area.removeFromBottom(6);
+    auto flowBox = area.removeFromBottom(112).toFloat();
+    area.removeFromBottom(6);
 
     // Upper Stage Box
     auto stageBox = area.toFloat();
@@ -942,6 +1095,12 @@ void AmplifierView::paint(juce::Graphics& g)
 
     g.setColour(juce::Colour(0xFF2B7DE9).withAlpha(0.45f));
     g.drawLine(flowBox.getX() + 36.0f, cy + 28.0f, flowBox.getRight() - 36.0f, cy + 28.0f, 2.0f);
+
+    // Transport / Backing Track / Recording Studio Bar
+    g.setColour(Theme::bgPanel);
+    g.fillRoundedRectangle(transportBar, 6.0f);
+    g.setColour(Theme::borderSubtle);
+    g.drawRoundedRectangle(transportBar, 6.0f, 1.0f);
 }
 
 void AmplifierView::resized()
@@ -982,9 +1141,29 @@ void AmplifierView::resized()
 
     area.removeFromTop(8);
 
+    // Bottom Transport / Backing Track / Recording Bar
+    auto tBar = area.removeFromBottom(36).reduced(6, 4);
+    loadBackingBtn.setBounds(tBar.removeFromLeft(130));
+    tBar.removeFromLeft(4);
+    playBackingBtn.setBounds(tBar.removeFromLeft(34));
+    tBar.removeFromLeft(3);
+    stopBackingBtn.setBounds(tBar.removeFromLeft(34));
+    tBar.removeFromLeft(3);
+    loopBackingBtn.setBounds(tBar.removeFromLeft(56));
+    tBar.removeFromLeft(6);
+    backingVolSlider.setBounds(tBar.removeFromLeft(78));
+    tBar.removeFromLeft(6);
+    recTimerLabel.setBounds(tBar.removeFromRight(76));
+    tBar.removeFromRight(4);
+    recBtn.setBounds(tBar.removeFromRight(74));
+    tBar.removeFromRight(6);
+    backingInfoLabel.setBounds(tBar);
+
+    area.removeFromBottom(6);
+
     // Bottom Signal Flow Nodes
-    auto flowBox = area.removeFromBottom(128).reduced(16, 14);
-    area.removeFromBottom(8);
+    auto flowBox = area.removeFromBottom(112).reduced(16, 12);
+    area.removeFromBottom(6);
 
     const int nodeW = 92;
     const int nodeH = 44;
@@ -1002,8 +1181,12 @@ void AmplifierView::resized()
     // Upper Stage Area
     if (stageMode == StageMode::AmpHead)
     {
-        auto head = area.reduced(30, 26);
-        head.removeFromTop(head.getHeight() * 0.54f);
+        auto head = area.reduced(24, 18);
+        auto topSwitch = head.removeFromTop(28);
+        ampPrevBtn.setBounds(topSwitch.removeFromLeft(30));
+        ampNextBtn.setBounds(topSwitch.removeFromRight(30));
+
+        head.removeFromTop(head.getHeight() * 0.45f);
         auto plate = head.reduced(56, 4);
         ampBypassBtn.setBounds(plate.removeFromRight(84).reduced(0, 14));
         plate.removeFromRight(10);
@@ -1011,7 +1194,7 @@ void AmplifierView::resized()
         for (int i = 0; i < 6; ++i)
         {
             auto col = plate.removeFromLeft(kw);
-            ampKnobs[static_cast<size_t>(i)].label.setBounds(col.removeFromTop(16));
+            ampKnobs[static_cast<size_t>(i)].label.setBounds(col.removeFromTop(18));
             ampKnobs[static_cast<size_t>(i)].slider.setBounds(col);
             plate.removeFromLeft(6);
         }
