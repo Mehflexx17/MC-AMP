@@ -140,17 +140,19 @@ void MainComponent::paint(juce::Graphics& g)
 {
     g.fillAll(Theme::bgBase);
 
-    auto topBar = getLocalBounds().removeFromTop(48);
-    g.setColour(juce::Colour(0xFF0B0D10));
+    auto topBar = getLocalBounds().removeFromTop(42);
+    juce::ColourGradient topGrad(juce::Colour(0xFF1A1D23), 0.0f, 0.0f,
+                                 juce::Colour(0xFF0E1014), 0.0f, 42.0f, false);
+    g.setGradientFill(topGrad);
     g.fillRect(topBar);
 
     g.setColour(Theme::borderSubtle);
-    g.drawLine(0.0f, 48.0f, static_cast<float>(getWidth()), 48.0f, 1.0f);
+    g.drawLine(0.0f, 42.0f, static_cast<float>(getWidth()), 42.0f, 1.0f);
 
-    auto logoBounds = topBar.reduced(14, 6).removeFromLeft(150).toFloat();
+    auto logoBounds = topBar.reduced(10, 5).removeFromLeft(138).toFloat();
     LookAndFeel_McAmp::drawMcAmpLogo(g, logoBounds);
 
-    auto bottomBar = getLocalBounds().removeFromBottom(40);
+    auto bottomBar = getLocalBounds().removeFromBottom(36);
     g.setColour(juce::Colour(0xFF0B0D10));
     g.fillRect(bottomBar);
     g.setColour(Theme::borderSubtle);
@@ -160,29 +162,29 @@ void MainComponent::paint(juce::Graphics& g)
 void MainComponent::resized()
 {
     auto bounds = getLocalBounds();
-    auto topBar = bounds.removeFromTop(48);
-    topBar.removeFromLeft(175);
-    topBar.reduce(10, 9);
+    auto topBar = bounds.removeFromTop(42);
+    topBar.removeFromLeft(156);
+    topBar.reduce(8, 7);
 
-    langQuickButton.setBounds(topBar.removeFromRight(80));
-    topBar.removeFromRight(10);
+    langQuickButton.setBounds(topBar.removeFromRight(68));
+    topBar.removeFromRight(8);
 
-    const int btnWidth = 115;
+    const int btnWidth = 92;
     for (int i = 0; i < 4; ++i)
     {
         navButtons[static_cast<size_t>(i)].setBounds(topBar.removeFromLeft(btnWidth));
-        topBar.removeFromLeft(6);
+        topBar.removeFromLeft(4);
     }
 
-    auto bottomBar = bounds.removeFromBottom(40).reduced(12, 4);
-    miniInMeter.setBounds(bottomBar.removeFromLeft(130));
+    auto bottomBar = bounds.removeFromBottom(36).reduced(10, 3);
+    miniInMeter.setBounds(bottomBar.removeFromLeft(125));
     bottomBar.removeFromLeft(8);
-    tunerQuickButton.setBounds(bottomBar.removeFromLeft(105));
+    tunerQuickButton.setBounds(bottomBar.removeFromLeft(100));
     bottomBar.removeFromLeft(8);
-    miniOutMeter.setBounds(bottomBar.removeFromRight(130));
-    bottomBar.removeFromRight(10);
-    versionLabel.setBounds(bottomBar.removeFromRight(95));
-    statusLabel.setBounds(bottomBar.removeFromLeft(60));
+    miniOutMeter.setBounds(bottomBar.removeFromRight(125));
+    bottomBar.removeFromRight(8);
+    versionLabel.setBounds(bottomBar.removeFromRight(85));
+    statusLabel.setBounds(bottomBar.removeFromLeft(55));
     githubPromoButton.setBounds(bottomBar);
 
     for (auto& v : views)
