@@ -15,8 +15,8 @@ public:
         auto& loc = LocalizationManager::getInstance();
         loc.setLanguage(Language::Turkish);
         expectEquals(loc.getLanguageCode(), juce::String("tr"));
-        expectEquals(loc.translate("nav.home"), juce::String("ANA SAYFA"));
-        expectEquals(loc.translate("nav.amplifier"), juce::String("AMFİ"));
+        expectEquals(loc.translate("nav.home"), juce::String::fromUTF8("ANA SAYFA"));
+        expectEquals(loc.translate("nav.amplifier"), juce::String::fromUTF8("AMFİ"));
 
         beginTest("Switch to English dynamically");
         loc.setLanguage(Language::English);

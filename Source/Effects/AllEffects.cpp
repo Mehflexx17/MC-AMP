@@ -23,6 +23,7 @@ std::unique_ptr<EffectBase> createEffectByType(EffectType type)
         case EffectType::Reverb:       return std::make_unique<ReverbEffect>();
         case EffectType::Tremolo:      return std::make_unique<TremoloEffect>();
         case EffectType::Volume:       return std::make_unique<VolumeEffect>();
+        case EffectType::Wah:          return std::make_unique<WahEffect>();
         default:                       return std::make_unique<VolumeEffect>();
     }
 }
@@ -607,6 +608,55 @@ void VolumeEffect::process(float* left, float* right, int numSamples) noexcept
     {
         left[i] = juce::jlimit(-1.0f, 1.0f, left[i] * g);
         if (right != nullptr) right[i] = juce::jlimit(-1.0f, 1.0f, right[i] * g);
+    }
+}
+
+// 15. Wah (Pedal + Auto-Wah Envelope)
+WahEffect::WahEffect() : EffectBase(EffectType::Wah)
+{
+    addParam("position", "Pedal", "",  0.0f, 1.0f, 0.5f, 0.02f);
+    addParam("auto",     "Auto",  "",  0.0f, 1.0f, 0.45f, 0.02f);
+    addParam("q",        "Q",     "",  1.5f, 8.0f, 3.8f, 0.1f);
+    addParam("mix",      "Mix",   "",  0.0f, 1.0f, 0.85f, 0.02f);
+}
+
+void WahEffect::prepare(double sr, int) { sampleRate = sr > 0.0 ? sr : 48000.0; reset(); }
+void WahEffect::reset() { bpFilter[0].reset(); bpFilter[1].reset(); env = 0.0f; }
+
+void WahEffect::process(float* left, float* right, int numSamples) noexcept
+{
+    if (isBypassed() || left == nullptr) return;
+    const float basePos = params[0].get();
+    const float autoAmt = params[1].get();
+    const float q = params[2].get();
+    const float mix = params[3].get();
+
+    const float att = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.008f));
+    const float rel = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.090f));
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float peak = juce::jmax(std::abs(left[i]), right != nullptr ? std::abs(right[i]) : 0.0f);
+        const float coeff = (peak > env) ? att : rel;
+        env = dsp::flushDenormal(peak + coeff * (env - peak));
+
+        const float sweep = juce::jlimit(0.0f, 1.0f, basePos + env * autoAmt * 3.5f);
+        const float freq = 350.0f + sweep * sweep * 1950.0f;
+
+        if ((i & 7) == 0)
+        {
+            bpFilter[0].setBandPass(sampleRate, freq, q);
+            bpFilter[1].setBandPass(sampleRate, freq, q);
+        }
+
+        const float wetL = bpFilter[0].process(left[i]) * 1.8f;
+        left[i] = juce::jlimit(-1.0f, 1.0f, left[i] * (1.0f - mix) + wetL * mix);
+
+        if (right != nullptr)
+        {
+            const float wetR = bpFilter[1].process(right[i]) * 1.8f;
+            right[i] = juce::jlimit(-1.0f, 1.0f, right[i] * (1.0f - mix) + wetR * mix);
+        }
     }
 }
 

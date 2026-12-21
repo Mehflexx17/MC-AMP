@@ -210,4 +210,18 @@ public:
     void process(float* left, float* right, int numSamples) noexcept override;
 };
 
+class WahEffect final : public EffectBase
+{
+public:
+    WahEffect();
+    juce::String getNameKey() const override { return "fx.wah"; }
+    juce::String getDescriptionKey() const override { return "fx.wah.desc"; }
+    void prepare(double sr, int maxBlock) override;
+    void reset() override;
+    void process(float* left, float* right, int numSamples) noexcept override;
+private:
+    std::array<dsp::Biquad, 2> bpFilter;
+    float env = 0.0f;
+};
+
 } // namespace mcamp

@@ -36,7 +36,9 @@ private:
     std::array<std::unique_ptr<juce::Component>, 6> views;
     int activeSection = 0;
 
+    juce::TextButton langQuickButton;
     juce::Label statusLabel;
+    juce::HyperlinkButton githubPromoButton;
     juce::Label versionLabel;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

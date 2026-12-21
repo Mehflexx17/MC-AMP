@@ -111,7 +111,7 @@ void EffectsChain::fromJson(const juce::var& v)
         {
             if (auto* obj = item.getDynamicObject())
             {
-                const int t = juce::jlimit(0, static_cast<int>(EffectType::Volume),
+                const int t = juce::jlimit(0, static_cast<int>(EffectType::Wah),
                                            static_cast<int>(obj->getProperty("type")));
                 auto fx = createEffectByType(static_cast<EffectType>(t));
                 fx->prepare(currentSampleRate, currentMaxBlockSize);

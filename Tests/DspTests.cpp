@@ -66,8 +66,8 @@ public:
             expect(rms(l) > 0.001, "Cabinet produced silence");
         }
 
-        beginTest("All 14 DSP effects process, reset, and serialize");
-        for (int e = 0; e <= static_cast<int>(EffectType::Volume); ++e)
+        beginTest("All 15 DSP effects process, reset, and serialize");
+        for (int e = 0; e <= static_cast<int>(EffectType::Wah); ++e)
         {
             auto fx = createEffectByType(static_cast<EffectType>(e));
             fx->prepare(sr, n);

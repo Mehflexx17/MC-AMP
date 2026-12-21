@@ -5,6 +5,7 @@
 #include "MidiView.h"
 #include "PresetsView.h"
 #include "SettingsView.h"
+#include "Settings/AppSettings.h"
 
 namespace mcamp
 {
@@ -49,9 +50,21 @@ MainComponent::MainComponent()
     for (auto& v : views)
         addChildComponent(*v);
 
+    langQuickButton.onClick = []
+    {
+        const auto cur = LocalizationManager::getInstance().getLanguage();
+        AppSettings::getInstance().setLanguageCode(cur == Language::Turkish ? "en" : "tr");
+    };
+    addAndMakeVisible(langQuickButton);
+
     statusLabel.setFont(juce::FontOptions(12.0f));
     statusLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(statusLabel);
+
+    githubPromoButton.setURL(juce::URL("https://github.com/Mehflexx17/MC-AMP"));
+    githubPromoButton.setColour(juce::HyperlinkButton::textColourId, Theme::accentOrange);
+    githubPromoButton.setFont(juce::FontOptions(12.5f, juce::Font::bold), false);
+    addAndMakeVisible(githubPromoButton);
 
     versionLabel.setFont(juce::FontOptions(12.0f));
     versionLabel.setColour(juce::Label::textColourId, Theme::textMuted);
@@ -84,7 +97,10 @@ void MainComponent::updateTexts()
     navButtons[4].setButtonText(tr("nav.presets"));
     navButtons[5].setButtonText(tr("nav.settings"));
 
+    const bool isTr = LocalizationManager::getInstance().getLanguage() == Language::Turkish;
+    langQuickButton.setButtonText(isTr ? "TR / EN" : "EN / TR");
     statusLabel.setText(tr("app.ready"), juce::dontSendNotification);
+    githubPromoButton.setButtonText(tr("footer.github_promo"));
     versionLabel.setText(tr("app.version", MC_AMP_VERSION_STR), juce::dontSendNotification);
     repaint();
 }
@@ -131,6 +147,9 @@ void MainComponent::resized()
     topBar.removeFromLeft(184);
     topBar.reduce(12, 13);
 
+    langQuickButton.setBounds(topBar.removeFromRight(84));
+    topBar.removeFromRight(8);
+
     const int btnWidth = juce::jlimit(85, 130, (topBar.getWidth() - 50) / 6);
     for (int i = 0; i < 6; ++i)
     {
@@ -138,9 +157,10 @@ void MainComponent::resized()
         topBar.removeFromLeft(8);
     }
 
-    auto bottomBar = bounds.removeFromBottom(28).reduced(14, 4);
-    versionLabel.setBounds(bottomBar.removeFromRight(160));
-    statusLabel.setBounds(bottomBar);
+    auto bottomBar = bounds.removeFromBottom(28).reduced(14, 3);
+    versionLabel.setBounds(bottomBar.removeFromRight(120));
+    statusLabel.setBounds(bottomBar.removeFromLeft(100));
+    githubPromoButton.setBounds(bottomBar);
 
     for (auto& v : views)
         v->setBounds(bounds);

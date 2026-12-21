@@ -75,10 +75,10 @@ juce::StringArray LocalizationManager::getAllKeys() const
 
 void LocalizationManager::initializeDictionaries()
 {
-    auto add = [this](const juce::String& key, const juce::String& trText, const juce::String& enText)
+    auto add = [this](const juce::String& key, const char* trText, const char* enText)
     {
-        turkishStrings[key] = trText;
-        englishStrings[key] = enText;
+        turkishStrings[key] = juce::String::fromUTF8(trText);
+        englishStrings[key] = juce::String::fromUTF8(enText);
     };
 
     // App & Branding
@@ -196,6 +196,8 @@ void LocalizationManager::initializeDictionaries()
     add("fx.tremolo.desc", "LFO tabanlı ritmik ses genliği modülasyonu.", "LFO-driven rhythmic amplitude modulation.");
     add("fx.volume", "Volume", "Volume");
     add("fx.volume.desc", "Zincir içi temiz seviye ve boost kontrolü.", "In-chain clean level and boost control.");
+    add("fx.wah", "Wah", "Wah");
+    add("fx.wah.desc", "Klasik ifade ve auto-wah rezonans filtresi.", "Classic expression and auto-wah resonant filter.");
 
     // MIDI
     add("midi.title", "MIDI Kontrol ve Öğrenme", "MIDI Control & Learn");
@@ -250,6 +252,7 @@ void LocalizationManager::initializeDictionaries()
     add("studio.quick_presets", "Hızlı Presetler", "Quick Presets");
     add("studio.signal_flow", "Sinyal Zinciri", "Signal Chain");
     add("studio.add_pedal", "+ Ekle", "+ Add");
+    add("footer.github_promo", "GitHub: github.com/Mehflexx17/MC-AMP  |  Açık Kaynak & Ücretsiz Gitar Amfisi", "GitHub: github.com/Mehflexx17/MC-AMP  |  Free & Open Source Guitar Amp");
     add("settings.check_updates", "Güncellemeleri Denetle (GitHub)", "Check for Updates (GitHub)");
     add("settings.checking_updates", "GitHub kontrol ediliyor...", "Checking GitHub...");
     add("settings.up_to_date", "Uygulama güncel (v{0}).", "Up to date (v{0}).");

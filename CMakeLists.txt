@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MC_AMP VERSION 1.0.0 LANGUAGES C CXX)
+project(MC_AMP VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -69,7 +69,8 @@ target_compile_definitions(MC_AMP_Core
 if(WIN32)
     target_link_libraries(MC_AMP_Core PUBLIC ole32 oleaut32 uuid winmm advapi32 winhttp)
     if(MSVC)
-        target_compile_options(MC_AMP_Core PRIVATE /W4 /utf-8)
+        target_compile_options(MC_AMP_Core PUBLIC /utf-8)
+        target_compile_options(MC_AMP_Core PRIVATE /W4)
     elseif(MINGW)
         target_compile_options(MC_AMP_Core PRIVATE -Wall -Wextra -Wno-unused-parameter)
     endif()
@@ -91,6 +92,7 @@ target_sources(MC_AMP
         Source/UI/MainComponent.cpp
         Source/UI/HomeView.cpp
         Source/UI/AmplifierView.cpp
+        Source/UI/StompboxPedalComponent.cpp
         Source/UI/EffectsView.cpp
         Source/UI/MidiView.cpp
         Source/UI/PresetsView.cpp

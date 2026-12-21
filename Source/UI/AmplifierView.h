@@ -4,6 +4,7 @@
 #include "Audio/AudioEngine.h"
 #include "Presets/PresetManager.h"
 #include "Localization/LocalizationManager.h"
+#include "StompboxPedalComponent.h"
 #include <array>
 #include <vector>
 
@@ -28,19 +29,19 @@ private:
     void rebuildSidePedals();
     void rebuildSidePresets();
     void rebuildActiveChainStrip();
-    void rebuildSelectedPedalParams();
+    void rebuildPedalboard();
 
     AudioEngine& audioEngine;
     PresetManager& presetManager;
 
-    // Left Sidebar: Pedals & Quick Presets
-    juce::Label sidePedalsHeader;
-    std::vector<std::unique_ptr<juce::TextButton>> pedalAddButtons;
+    // Left Sidebar: Quick Presets & Pedal Rack
     juce::Label sidePresetsHeader;
     juce::ComboBox sidePresetCombo;
     std::vector<std::unique_ptr<juce::TextButton>> quickPresetButtons;
+    juce::Label sidePedalsHeader;
+    std::vector<std::unique_ptr<juce::TextButton>> pedalAddButtons;
 
-    // Center Top: Visual Signal Chain Strip
+    // Center Top: Signal Chain Strip
     juce::Label chainHeaderLabel;
     std::vector<std::unique_ptr<juce::TextButton>> chainNodeButtons;
 
@@ -54,20 +55,13 @@ private:
         juce::Label label;
         juce::Slider slider;
     };
-    std::array<KnobUnit, 6> ampKnobs; // Gain, Bass, Middle, Treble, Presence, Master
+    std::array<KnobUnit, 6> ampKnobs;
 
-    // Center Bottom: Selected Pedal Stompbox Inspector
-    juce::Label activePedalTitle;
-    juce::TextButton activePedalBypassBtn;
-    juce::TextButton activePedalRemoveBtn;
-    juce::TextButton activePedalLeftBtn;
-    juce::TextButton activePedalRightBtn;
-    struct PedalParamKnob
-    {
-        std::unique_ptr<juce::Label> label;
-        std::unique_ptr<juce::Slider> slider;
-    };
-    std::vector<PedalParamKnob> pedalParamKnobs;
+    // Center Bottom: Stompbox Pedalboard
+    juce::Viewport pedalboardViewport;
+    juce::Component pedalboardContainer;
+    std::vector<std::unique_ptr<StompboxPedalComponent>> pedalComponents;
+    juce::Label emptyPedalboardLabel;
 
     // Right Sidebar: Cabinets & IR
     juce::Label cabTitleLabel;

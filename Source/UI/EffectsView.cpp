@@ -72,7 +72,7 @@ void EffectsView::updateTexts()
 
     const int prevSel = addEffectCombo.getSelectedId();
     addEffectCombo.clear(juce::dontSendNotification);
-    for (int i = 0; i <= static_cast<int>(EffectType::Volume); ++i)
+    for (int i = 0; i <= static_cast<int>(EffectType::Wah); ++i)
         addEffectCombo.addItem(tr(getEffectNameKey(static_cast<EffectType>(i))), i + 1);
     addEffectCombo.setSelectedId(prevSel > 0 ? prevSel : 1, juce::dontSendNotification);
 

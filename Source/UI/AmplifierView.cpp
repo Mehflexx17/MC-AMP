@@ -63,13 +63,13 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     for (int i = 0; i < 6; ++i)
     {
         auto& k = ampKnobs[static_cast<size_t>(i)];
-        k.label.setFont(juce::FontOptions(12.5f, juce::Font::bold));
+        k.label.setFont(juce::FontOptions(12.0f, juce::Font::bold));
         k.label.setColour(juce::Label::textColourId, Theme::textPrimary);
         k.label.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(k.label);
 
         k.slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-        k.slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 20);
+        k.slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 60, 18);
         k.slider.setRange(0.0, 10.0, 0.1);
         k.slider.onValueChange = [this, i]
         {
@@ -90,57 +90,15 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
         addAndMakeVisible(k.slider);
     }
 
-    // Active pedal inspector controls
-    activePedalTitle.setFont(juce::FontOptions(14.5f, juce::Font::bold));
-    activePedalTitle.setColour(juce::Label::textColourId, Theme::accentOrange);
-    addAndMakeVisible(activePedalTitle);
+    // Stompbox Pedalboard Viewport
+    pedalboardViewport.setViewedComponent(&pedalboardContainer, false);
+    pedalboardViewport.setScrollBarsShown(false, true);
+    addAndMakeVisible(pedalboardViewport);
 
-    activePedalBypassBtn.onClick = [this]
-    {
-        if (auto* fx = audioEngine.getEffectsChain().getEffect(selectedChainIndex))
-        {
-            fx->setBypassed(!fx->isBypassed());
-            rebuildActiveChainStrip();
-            rebuildSelectedPedalParams();
-        }
-    };
-    addChildComponent(activePedalBypassBtn);
-
-    activePedalRemoveBtn.onClick = [this]
-    {
-        if (selectedChainIndex >= 0)
-        {
-            audioEngine.getEffectsChain().removeEffect(selectedChainIndex);
-            selectedChainIndex = juce::jmin(selectedChainIndex, audioEngine.getEffectsChain().getNumEffects() - 1);
-            rebuildActiveChainStrip();
-            rebuildSelectedPedalParams();
-        }
-    };
-    addChildComponent(activePedalRemoveBtn);
-
-    activePedalLeftBtn.setButtonText("<");
-    activePedalLeftBtn.onClick = [this]
-    {
-        if (audioEngine.getEffectsChain().moveEffect(selectedChainIndex, selectedChainIndex - 1))
-        {
-            --selectedChainIndex;
-            rebuildActiveChainStrip();
-            rebuildSelectedPedalParams();
-        }
-    };
-    addChildComponent(activePedalLeftBtn);
-
-    activePedalRightBtn.setButtonText(">");
-    activePedalRightBtn.onClick = [this]
-    {
-        if (audioEngine.getEffectsChain().moveEffect(selectedChainIndex, selectedChainIndex + 1))
-        {
-            ++selectedChainIndex;
-            rebuildActiveChainStrip();
-            rebuildSelectedPedalParams();
-        }
-    };
-    addChildComponent(activePedalRightBtn);
+    emptyPedalboardLabel.setFont(juce::FontOptions(13.5f));
+    emptyPedalboardLabel.setColour(juce::Label::textColourId, Theme::textMuted);
+    emptyPedalboardLabel.setJustificationType(juce::Justification::centred);
+    addChildComponent(emptyPedalboardLabel);
 
     // Right Sidebar: Cabinets
     for (int c = 0; c < 4; ++c)
@@ -182,17 +140,17 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     };
     addAndMakeVisible(loadIrButton);
 
-    cabIrStatusLabel.setFont(juce::FontOptions(12.0f));
+    cabIrStatusLabel.setFont(juce::FontOptions(11.5f));
     cabIrStatusLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(cabIrStatusLabel);
 
-    cabLevelKnob.label.setFont(juce::FontOptions(12.5f, juce::Font::bold));
+    cabLevelKnob.label.setFont(juce::FontOptions(12.0f, juce::Font::bold));
     cabLevelKnob.label.setColour(juce::Label::textColourId, Theme::textPrimary);
     cabLevelKnob.label.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(cabLevelKnob.label);
 
     cabLevelKnob.slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    cabLevelKnob.slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 20);
+    cabLevelKnob.slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 60, 18);
     cabLevelKnob.slider.setRange(0.0, 150.0, 1.0);
     cabLevelKnob.slider.setTextValueSuffix(" %");
     cabLevelKnob.slider.onValueChange = [this]
@@ -226,6 +184,7 @@ void AmplifierView::updateTexts()
     sidePedalsHeader.setText(tr("studio.pedals_rack"), juce::dontSendNotification);
     sidePresetsHeader.setText(tr("studio.quick_presets"), juce::dontSendNotification);
     chainHeaderLabel.setText(tr("studio.signal_flow"), juce::dontSendNotification);
+    emptyPedalboardLabel.setText(tr("fx.empty_chain"), juce::dontSendNotification);
 
     modelLabel.setText(tr("amp.model"), juce::dontSendNotification);
     modelButtons[0]->setButtonText(tr("amp.model.clean"));
@@ -241,8 +200,6 @@ void AmplifierView::updateTexts()
     ampKnobs[3].label.setText(tr("amp.treble"), juce::dontSendNotification);
     ampKnobs[4].label.setText(tr("amp.presence"), juce::dontSendNotification);
     ampKnobs[5].label.setText(tr("amp.master"), juce::dontSendNotification);
-
-    activePedalRemoveBtn.setButtonText(tr("common.remove"));
 
     cabTitleLabel.setText(tr("studio.cabinets_rack"), juce::dontSendNotification);
     cabModelButtons[0]->setButtonText(tr("cab.builtin_1x12"));
@@ -262,14 +219,14 @@ void AmplifierView::updateTexts()
 void AmplifierView::rebuildSidePedals()
 {
     pedalAddButtons.clear();
-    for (int i = 0; i <= static_cast<int>(EffectType::Volume); ++i)
+    for (int i = 0; i <= static_cast<int>(EffectType::Wah); ++i)
     {
         auto btn = std::make_unique<juce::TextButton>("+ " + tr(getEffectNameKey(static_cast<EffectType>(i))));
         btn->onClick = [this, i]
         {
             selectedChainIndex = audioEngine.getEffectsChain().addEffect(static_cast<EffectType>(i));
             rebuildActiveChainStrip();
-            rebuildSelectedPedalParams();
+            rebuildPedalboard();
         };
         addAndMakeVisible(*btn);
         pedalAddButtons.push_back(std::move(btn));
@@ -330,7 +287,7 @@ void AmplifierView::rebuildActiveChainStrip()
         {
             selectedChainIndex = i;
             rebuildActiveChainStrip();
-            rebuildSelectedPedalParams();
+            rebuildPedalboard();
         };
         addAndMakeVisible(*btn);
         chainNodeButtons.push_back(std::move(btn));
@@ -338,60 +295,61 @@ void AmplifierView::rebuildActiveChainStrip()
     resized();
 }
 
-void AmplifierView::rebuildSelectedPedalParams()
+void AmplifierView::rebuildPedalboard()
 {
-    pedalParamKnobs.clear();
+    pedalComponents.clear();
     auto& chain = audioEngine.getEffectsChain();
-    auto* fx = chain.getEffect(selectedChainIndex);
+    const int n = chain.getNumEffects();
+    emptyPedalboardLabel.setVisible(n == 0);
 
-    if (fx == nullptr)
+    for (int i = 0; i < n; ++i)
     {
-        activePedalTitle.setText(tr("fx.empty_chain"), juce::dontSendNotification);
-        activePedalBypassBtn.setVisible(false);
-        activePedalRemoveBtn.setVisible(false);
-        activePedalLeftBtn.setVisible(false);
-        activePedalRightBtn.setVisible(false);
-        resized();
-        return;
+        auto* fx = chain.getEffect(i);
+        auto pedal = std::make_unique<StompboxPedalComponent>(
+            *fx, i, n, (i == selectedChainIndex),
+            [this]
+            {
+                rebuildActiveChainStrip();
+                rebuildPedalboard();
+            },
+            [this](int idx)
+            {
+                selectedChainIndex = idx;
+                rebuildActiveChainStrip();
+                rebuildPedalboard();
+            },
+            [this](int from, int to)
+            {
+                if (audioEngine.getEffectsChain().moveEffect(from, to))
+                {
+                    selectedChainIndex = to;
+                    rebuildActiveChainStrip();
+                    rebuildPedalboard();
+                }
+            },
+            [this](int idx)
+            {
+                audioEngine.getEffectsChain().removeEffect(idx);
+                selectedChainIndex = juce::jmin(selectedChainIndex, audioEngine.getEffectsChain().getNumEffects() - 1);
+                rebuildActiveChainStrip();
+                rebuildPedalboard();
+            });
+        pedalboardContainer.addAndMakeVisible(*pedal);
+        pedalComponents.push_back(std::move(pedal));
     }
 
-    activePedalTitle.setText(tr(fx->getNameKey()), juce::dontSendNotification);
-    activePedalBypassBtn.setVisible(true);
-    activePedalBypassBtn.setButtonText(fx->isBypassed() ? tr("common.off") : tr("common.on"));
-    activePedalBypassBtn.setToggleState(!fx->isBypassed(), juce::dontSendNotification);
-    activePedalRemoveBtn.setVisible(true);
-    activePedalLeftBtn.setVisible(true);
-    activePedalLeftBtn.setEnabled(selectedChainIndex > 0);
-    activePedalRightBtn.setVisible(true);
-    activePedalRightBtn.setEnabled(selectedChainIndex + 1 < chain.getNumEffects());
+    const int pedalW = 148;
+    const int gap = 10;
+    const int viewH = juce::jmax(195, pedalboardViewport.getHeight() - 10);
+    const int totalW = juce::jmax(pedalboardViewport.getWidth(), n * (pedalW + gap) + gap);
+    pedalboardContainer.setSize(totalW, viewH);
 
-    const int count = juce::jmin(5, fx->getNumParameters());
-    for (int p = 0; p < count; ++p)
+    int x = gap;
+    for (auto& p : pedalComponents)
     {
-        const auto& param = fx->getParameter(p);
-        PedalParamKnob pk;
-        pk.label = std::make_unique<juce::Label>();
-        pk.label->setText(param.label, juce::dontSendNotification);
-        pk.label->setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        pk.label->setColour(juce::Label::textColourId, Theme::textSecondary);
-        pk.label->setJustificationType(juce::Justification::centred);
-        addAndMakeVisible(*pk.label);
-
-        pk.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow);
-        pk.slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 60, 18);
-        pk.slider->setRange(param.minVal, param.maxVal, param.step);
-        pk.slider->setValue(param.get(), juce::dontSendNotification);
-        if (param.unit.isNotEmpty())
-            pk.slider->setTextValueSuffix(" " + param.unit);
-        pk.slider->onValueChange = [this, p, sld = pk.slider.get()]
-        {
-            audioEngine.getEffectsChain().setEffectParameter(selectedChainIndex, p, static_cast<float>(sld->getValue()));
-        };
-        addAndMakeVisible(*pk.slider);
-        pedalParamKnobs.push_back(std::move(pk));
+        p->setBounds(x, 4, pedalW, viewH - 8);
+        x += pedalW + gap;
     }
-
-    resized();
 }
 
 void AmplifierView::refreshFromEngine()
@@ -424,7 +382,7 @@ void AmplifierView::refreshFromEngine()
 
     updatingUi = false;
     rebuildActiveChainStrip();
-    rebuildSelectedPedalParams();
+    rebuildPedalboard();
     rebuildSidePresets();
     repaint();
 }
@@ -433,7 +391,7 @@ void AmplifierView::paint(juce::Graphics& g)
 {
     auto area = getLocalBounds().reduced(12);
 
-    auto leftRack = area.removeFromLeft(220).toFloat();
+    auto leftRack = area.removeFromLeft(224).toFloat();
     area.removeFromLeft(10);
     auto rightRack = area.removeFromRight(235).toFloat();
     area.removeFromRight(10);
@@ -447,101 +405,164 @@ void AmplifierView::paint(juce::Graphics& g)
         g.drawRoundedRectangle(panel, 10.0f, 1.0f);
     }
 
-    auto chainStrip = centerArea.removeFromTop(62).toFloat();
+    // Visual speaker cone icon in Right Cabinet Rack
+    auto cabArt = rightRack.withTrimmedTop(rightRack.getHeight() - 125.0f).reduced(18.0f, 10.0f);
+    g.setColour(Theme::bgDarkest);
+    g.fillRoundedRectangle(cabArt, 8.0f);
+    g.setColour(audioEngine.getCabinet().isBypassed() ? Theme::borderSubtle : Theme::accentOrange);
+    g.drawRoundedRectangle(cabArt, 8.0f, 1.2f);
+
+    auto drawSpeaker = [&g](juce::Rectangle<float> r)
+    {
+        g.setColour(juce::Colour(0xFF22262E));
+        g.fillEllipse(r);
+        g.setColour(Theme::borderStrong);
+        g.drawEllipse(r, 1.4f);
+        g.setColour(juce::Colour(0xFF101216));
+        g.fillEllipse(r.reduced(r.getWidth() * 0.34f));
+    };
+
+    const auto cabType = audioEngine.getCabinet().getSelectedCabinet();
+    if (cabType == BuiltinCabinet::Cab1x12Vintage)
+    {
+        const float sz = juce::jmin(cabArt.getWidth(), cabArt.getHeight()) * 0.72f;
+        drawSpeaker(juce::Rectangle<float>(cabArt.getCentreX() - sz * 0.5f, cabArt.getCentreY() - sz * 0.5f, sz, sz));
+    }
+    else if (cabType == BuiltinCabinet::Cab2x12Studio)
+    {
+        const float sz = cabArt.getHeight() * 0.62f;
+        drawSpeaker(juce::Rectangle<float>(cabArt.getCentreX() - sz - 4.0f, cabArt.getCentreY() - sz * 0.5f, sz, sz));
+        drawSpeaker(juce::Rectangle<float>(cabArt.getCentreX() + 4.0f, cabArt.getCentreY() - sz * 0.5f, sz, sz));
+    }
+    else
+    {
+        const float sz = cabArt.getHeight() * 0.40f;
+        for (int row = 0; row < 2; ++row)
+            for (int col = 0; col < 2; ++col)
+            {
+                const float sx = cabArt.getCentreX() + (col == 0 ? -sz - 3.0f : 3.0f);
+                const float sy = cabArt.getCentreY() + (row == 0 ? -sz - 2.0f : 2.0f);
+                drawSpeaker(juce::Rectangle<float>(sx, sy, sz, sz));
+            }
+    }
+
+    // Center Top: Signal Chain Strip
+    auto chainStrip = centerArea.removeFromTop(58).toFloat();
     g.setColour(Theme::bgDarkest);
     g.fillRoundedRectangle(chainStrip, 8.0f);
     g.setColour(Theme::borderSubtle);
     g.drawRoundedRectangle(chainStrip, 8.0f, 1.0f);
 
-    centerArea.removeFromTop(10);
-    auto ampHead = centerArea.removeFromTop(265).toFloat();
-    // Brushed metallic amp head chassis
-    juce::ColourGradient ampGrad(Theme::bgPanelRaised, ampHead.getX(), ampHead.getY(),
-                                 Theme::bgDarkest, ampHead.getX(), ampHead.getBottom(), false);
-    g.setGradientFill(ampGrad);
+    // Center Middle: Realistic Amp Head
+    centerArea.removeFromTop(8);
+    auto ampHead = centerArea.removeFromTop(245).toFloat();
+    g.setColour(juce::Colour(0xFF121418));
     g.fillRoundedRectangle(ampHead, 10.0f);
-    g.setColour(audioEngine.getAmplifier().isBypassed() ? Theme::borderSubtle : Theme::accentOrange);
+
+    // Upper Amp Grille Cloth texture
+    auto grille = ampHead.withHeight(86.0f).reduced(8.0f, 6.0f);
+    g.setColour(juce::Colour(0xFF1A1D24));
+    g.fillRoundedRectangle(grille, 6.0f);
+    g.setColour(juce::Colours::white.withAlpha(0.03f));
+    for (float y = grille.getY() + 4.0f; y < grille.getBottom(); y += 5.0f)
+        g.drawHorizontalLine(static_cast<int>(y), grille.getX() + 4.0f, grille.getRight() - 4.0f);
+
+    // Power Jewel LED on Amp Head
+    const bool ampOn = !audioEngine.getAmplifier().isBypassed();
+    auto jewel = juce::Rectangle<float>(ampHead.getRight() - 26.0f, ampHead.getY() + 18.0f, 11.0f, 11.0f);
+    g.setColour(ampOn ? Theme::accentOrange : Theme::bgPanel);
+    g.fillEllipse(jewel);
+
+    // Lower Brushed Metal Control Faceplate
+    auto faceplate = ampHead.withTrimmedTop(90.0f).reduced(8.0f, 6.0f);
+    juce::ColourGradient plateGrad(Theme::bgPanelRaised, faceplate.getX(), faceplate.getY(),
+                                   Theme::bgDarkest, faceplate.getX(), faceplate.getBottom(), false);
+    g.setGradientFill(plateGrad);
+    g.fillRoundedRectangle(faceplate, 6.0f);
+
+    g.setColour(ampOn ? Theme::accentOrange : Theme::borderSubtle);
     g.drawRoundedRectangle(ampHead, 10.0f, 1.5f);
 
-    centerArea.removeFromTop(10);
-    auto pedalRack = centerArea.toFloat();
-    g.setColour(Theme::bgPanel);
-    g.fillRoundedRectangle(pedalRack, 10.0f);
+    // Center Bottom: Pedalboard Carpet Floor
+    centerArea.removeFromTop(8);
+    auto pedalFloor = centerArea.toFloat();
+    g.setColour(juce::Colour(0xFF111317));
+    g.fillRoundedRectangle(pedalFloor, 10.0f);
     g.setColour(Theme::borderSubtle);
-    g.drawRoundedRectangle(pedalRack, 10.0f, 1.0f);
+    g.drawRoundedRectangle(pedalFloor, 10.0f, 1.0f);
 }
 
 void AmplifierView::resized()
 {
     auto area = getLocalBounds().reduced(12);
 
-    // Left Sidebar: Pedals & Presets
-    auto leftRack = area.removeFromLeft(220).reduced(10);
-    sidePresetsHeader.setBounds(leftRack.removeFromTop(20));
+    // Left Sidebar
+    auto leftRack = area.removeFromLeft(224).reduced(10);
+    sidePresetsHeader.setBounds(leftRack.removeFromTop(18));
     leftRack.removeFromTop(4);
     sidePresetCombo.setBounds(leftRack.removeFromTop(26));
-    leftRack.removeFromTop(6);
+    leftRack.removeFromTop(5);
     for (auto& qb : quickPresetButtons)
     {
-        qb->setBounds(leftRack.removeFromTop(24));
+        qb->setBounds(leftRack.removeFromTop(22));
         leftRack.removeFromTop(3);
     }
 
-    leftRack.removeFromTop(8);
-    sidePedalsHeader.setBounds(leftRack.removeFromTop(20));
+    leftRack.removeFromTop(6);
+    sidePedalsHeader.setBounds(leftRack.removeFromTop(18));
     leftRack.removeFromTop(4);
 
-    // Two-column compact pedal grid in sidebar
     const int btnW = (leftRack.getWidth() - 6) / 2;
     for (size_t i = 0; i < pedalAddButtons.size(); i += 2)
     {
-        auto row = leftRack.removeFromTop(24);
+        auto row = leftRack.removeFromTop(23);
         pedalAddButtons[i]->setBounds(row.removeFromLeft(btnW));
         row.removeFromLeft(6);
         if (i + 1 < pedalAddButtons.size())
             pedalAddButtons[i + 1]->setBounds(row);
-        leftRack.removeFromTop(4);
+        leftRack.removeFromTop(3);
     }
 
     area.removeFromLeft(10);
 
-    // Right Sidebar: Cabinets & IR
+    // Right Sidebar
     auto rightRack = area.removeFromRight(235).reduced(12);
-    cabTitleLabel.setBounds(rightRack.removeFromTop(24));
-    rightRack.removeFromTop(8);
+    cabTitleLabel.setBounds(rightRack.removeFromTop(22));
+    rightRack.removeFromTop(6);
     for (auto& cb : cabModelButtons)
     {
-        cb->setBounds(rightRack.removeFromTop(32));
-        rightRack.removeFromTop(6);
+        cb->setBounds(rightRack.removeFromTop(28));
+        rightRack.removeFromTop(5);
     }
+    rightRack.removeFromTop(2);
+    loadIrButton.setBounds(rightRack.removeFromTop(28));
+    rightRack.removeFromTop(2);
+    cabIrStatusLabel.setBounds(rightRack.removeFromTop(18));
     rightRack.removeFromTop(4);
-    loadIrButton.setBounds(rightRack.removeFromTop(30));
-    rightRack.removeFromTop(4);
-    cabIrStatusLabel.setBounds(rightRack.removeFromTop(22));
+    cabBypassButton.setBounds(rightRack.removeFromTop(26));
     rightRack.removeFromTop(6);
-    cabBypassButton.setBounds(rightRack.removeFromTop(28));
-    rightRack.removeFromTop(10);
     cabLevelKnob.label.setBounds(rightRack.removeFromTop(18));
-    cabLevelKnob.slider.setBounds(rightRack.removeFromTop(120));
+    cabLevelKnob.slider.setBounds(rightRack.removeFromTop(105));
 
     area.removeFromRight(10);
 
-    // Center: Chain strip + Amp Head + Stompbox Inspector
-    auto chainStrip = area.removeFromTop(62).reduced(10, 6);
-    chainHeaderLabel.setBounds(chainStrip.removeFromTop(16));
-    chainStrip.removeFromTop(4);
+    // Center Top: Chain Strip
+    auto chainStrip = area.removeFromTop(58).reduced(10, 5);
+    chainHeaderLabel.setBounds(chainStrip.removeFromTop(15));
+    chainStrip.removeFromTop(3);
     for (auto& nb : chainNodeButtons)
     {
-        nb->setBounds(chainStrip.removeFromLeft(106));
-        chainStrip.removeFromLeft(6);
+        nb->setBounds(chainStrip.removeFromLeft(102));
+        chainStrip.removeFromLeft(5);
     }
 
-    area.removeFromTop(10);
-    auto ampHead = area.removeFromTop(265).reduced(16);
-    auto ampTop = ampHead.removeFromTop(30);
-    modelLabel.setBounds(ampTop.removeFromLeft(88));
-    ampBypassButton.setBounds(ampTop.removeFromRight(92));
-    ampTop.removeFromRight(8);
+    // Center Middle: Amp Head
+    area.removeFromTop(8);
+    auto ampHead = area.removeFromTop(245).reduced(16, 12);
+    auto ampTop = ampHead.removeFromTop(28);
+    modelLabel.setBounds(ampTop.removeFromLeft(86));
+    ampBypassButton.setBounds(ampTop.removeFromRight(86));
+    ampTop.removeFromRight(24); // room for jewel LED
     const int mBtnW = (ampTop.getWidth() - 24) / 5;
     for (int m = 0; m < 5; ++m)
     {
@@ -549,39 +570,34 @@ void AmplifierView::resized()
         ampTop.removeFromLeft(6);
     }
 
-    ampHead.removeFromTop(22);
+    ampHead.removeFromTop(56); // grille space -> knobs sit on faceplate
     const int kW = (ampHead.getWidth() - 40) / 6;
     for (int i = 0; i < 6; ++i)
     {
         auto col = ampHead.removeFromLeft(kW);
-        ampKnobs[static_cast<size_t>(i)].label.setBounds(col.removeFromTop(20));
-        ampKnobs[static_cast<size_t>(i)].slider.setBounds(col.removeFromTop(135));
+        ampKnobs[static_cast<size_t>(i)].label.setBounds(col.removeFromTop(18));
+        ampKnobs[static_cast<size_t>(i)].slider.setBounds(col.removeFromTop(115));
         ampHead.removeFromLeft(8);
     }
 
-    area.removeFromTop(10);
-    auto pedalRack = area.reduced(14);
-    auto pTop = pedalRack.removeFromTop(28);
-    activePedalRemoveBtn.setBounds(pTop.removeFromRight(76));
-    pTop.removeFromRight(6);
-    activePedalRightBtn.setBounds(pTop.removeFromRight(28));
-    pTop.removeFromRight(4);
-    activePedalLeftBtn.setBounds(pTop.removeFromRight(28));
-    pTop.removeFromRight(6);
-    activePedalBypassBtn.setBounds(pTop.removeFromRight(64));
-    activePedalTitle.setBounds(pTop);
+    // Center Bottom: Stompbox Pedalboard
+    area.removeFromTop(8);
+    auto pedalFloor = area.reduced(8);
+    pedalboardViewport.setBounds(pedalFloor);
+    emptyPedalboardLabel.setBounds(pedalFloor);
 
-    pedalRack.removeFromTop(8);
-    if (!pedalParamKnobs.empty())
+    const int n = static_cast<int>(pedalComponents.size());
+    const int pedalW = 148;
+    const int gap = 10;
+    const int viewH = juce::jmax(195, pedalFloor.getHeight() - 10);
+    const int totalW = juce::jmax(pedalFloor.getWidth(), n * (pedalW + gap) + gap);
+    pedalboardContainer.setSize(totalW, viewH);
+
+    int x = gap;
+    for (auto& p : pedalComponents)
     {
-        const int pkW = juce::jmin(120, (pedalRack.getWidth() - 32) / static_cast<int>(pedalParamKnobs.size()));
-        for (auto& pk : pedalParamKnobs)
-        {
-            auto col = pedalRack.removeFromLeft(pkW);
-            pk.label->setBounds(col.removeFromTop(18));
-            pk.slider->setBounds(col.removeFromTop(105));
-            pedalRack.removeFromLeft(8);
-        }
+        p->setBounds(x, 4, pedalW, viewH - 8);
+        x += pedalW + gap;
     }
 }
 

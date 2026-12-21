@@ -23,7 +23,8 @@ enum class EffectType
     Delay,
     Reverb,
     Tremolo,
-    Volume
+    Volume,
+    Wah
 };
 
 struct EffectParameter
