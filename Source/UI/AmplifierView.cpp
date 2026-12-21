@@ -99,6 +99,15 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     addAndMakeVisible(stageCabBtn);
     addAndMakeVisible(stageTunerBtn);
 
+    autoGateBtn.onClick = [this]
+    {
+        const float threshDb = audioEngine.autoCalibrateNoiseGate();
+        liveReadoutLabel.setText("Noise Gate: " + juce::String(threshDb, 1) + " dB", juce::dontSendNotification);
+        rebuildPedalboard();
+        rebuildSignalFlow();
+    };
+    addAndMakeVisible(autoGateBtn);
+
     liveReadoutLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     liveReadoutLabel.setColour(juce::Label::textColourId, Theme::accentOrange);
     liveReadoutLabel.setJustificationType(juce::Justification::centredRight);
@@ -200,6 +209,46 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
         k.slider.setValue(val, juce::dontSendNotification);
         k.slider.setTextValueSuffix(suffix);
         addChildComponent(k.slider);
+    };
+
+    const char* micNames[4] = { "Dyn 57", "Cond 414", "Rib 121", "Tube 47" };
+    for (int m = 0; m < 4; ++m)
+    {
+        micModelButtons[static_cast<size_t>(m)] = std::make_unique<juce::TextButton>(micNames[m]);
+        auto* btn = micModelButtons[static_cast<size_t>(m)].get();
+        btn->onClick = [this, m]
+        {
+            audioEngine.getCabinet().setMicModel(static_cast<MicModel>(m));
+            refreshFromEngine();
+        };
+        addChildComponent(*btn);
+    }
+
+    setupMixKnob(micAxisKnob, 0.0, 100.0, 25.0, " %");
+    micAxisKnob.slider.onValueChange = [this]
+    {
+        if (!updatingUi)
+        {
+            audioEngine.getCabinet().setMicAxis(static_cast<float>(micAxisKnob.slider.getValue() / 100.0));
+            repaint();
+        }
+    };
+
+    setupMixKnob(micDistKnob, 0.0, 100.0, 15.0, " %");
+    micDistKnob.slider.onValueChange = [this]
+    {
+        if (!updatingUi)
+        {
+            audioEngine.getCabinet().setMicDistance(static_cast<float>(micDistKnob.slider.getValue() / 100.0));
+            repaint();
+        }
+    };
+
+    setupMixKnob(roomMixKnob, 0.0, 100.0, 15.0, " %");
+    roomMixKnob.slider.onValueChange = [this]
+    {
+        if (!updatingUi)
+            audioEngine.getCabinet().setRoomMix(static_cast<float>(roomMixKnob.slider.getValue() / 100.0));
     };
 
     setupMixKnob(cabLevelKnob, 0.0, 150.0, 100.0, " %");
@@ -307,14 +356,13 @@ void AmplifierView::setStageMode(StageMode mode)
     cabBypassBtn.setVisible(isCab);
     loadIrBtn.setVisible(isCab);
     cabStatusLabel.setVisible(isCab);
-    cabLevelKnob.label.setVisible(isCab);
-    cabLevelKnob.slider.setVisible(isCab);
-    inputGainKnob.label.setVisible(isCab);
-    inputGainKnob.slider.setVisible(isCab);
-    outputGainKnob.label.setVisible(isCab);
-    outputGainKnob.slider.setVisible(isCab);
-    masterVolKnob.label.setVisible(isCab);
-    masterVolKnob.slider.setVisible(isCab);
+    for (auto& mb : micModelButtons)
+        mb->setVisible(isCab);
+    for (auto* k : { &micAxisKnob, &micDistKnob, &roomMixKnob, &cabLevelKnob, &inputGainKnob, &outputGainKnob, &masterVolKnob })
+    {
+        k->label.setVisible(isCab);
+        k->slider.setVisible(isCab);
+    }
 
     resized();
     repaint();
@@ -335,6 +383,7 @@ void AmplifierView::updateTexts()
     stagePedalBtn.setButtonText(tr("studio.stage_pedals"));
     stageCabBtn.setButtonText(tr("studio.stage_cab"));
     stageTunerBtn.setButtonText(tr("studio.stage_tuner"));
+    autoGateBtn.setButtonText(tr("studio.auto_gate"));
 
     ampBypassBtn.setButtonText(tr("common.bypass"));
     ampKnobs[0].label.setText(tr("amp.gain"), juce::dontSendNotification);
@@ -348,6 +397,9 @@ void AmplifierView::updateTexts()
 
     cabBypassBtn.setButtonText(tr("common.bypass"));
     loadIrBtn.setButtonText(tr("cab.load_ir"));
+    micAxisKnob.label.setText(tr("cab.mic_axis"), juce::dontSendNotification);
+    micDistKnob.label.setText(tr("cab.mic_distance"), juce::dontSendNotification);
+    roomMixKnob.label.setText(tr("cab.room_mix"), juce::dontSendNotification);
     cabLevelKnob.label.setText(tr("cab.level"), juce::dontSendNotification);
     inputGainKnob.label.setText(tr("home.input_gain"), juce::dontSendNotification);
     outputGainKnob.label.setText(tr("home.output_gain"), juce::dontSendNotification);
@@ -593,6 +645,12 @@ void AmplifierView::refreshFromEngine()
 
     const auto& cab = audioEngine.getCabinet();
     cabBypassBtn.setToggleState(cab.isBypassed(), juce::dontSendNotification);
+    const int mm = static_cast<int>(cab.getMicModel());
+    for (int i = 0; i < 4; ++i)
+        micModelButtons[static_cast<size_t>(i)]->setToggleState(i == mm, juce::dontSendNotification);
+    micAxisKnob.slider.setValue(cab.getMicAxis() * 100.0, juce::dontSendNotification);
+    micDistKnob.slider.setValue(cab.getMicDistance() * 100.0, juce::dontSendNotification);
+    roomMixKnob.slider.setValue(cab.getRoomMix() * 100.0, juce::dontSendNotification);
     cabLevelKnob.slider.setValue(cab.getLevel() * 100.0, juce::dontSendNotification);
     inputGainKnob.slider.setValue(audioEngine.getInputGainDb(), juce::dontSendNotification);
     outputGainKnob.slider.setValue(audioEngine.getOutputGainDb(), juce::dontSendNotification);
@@ -641,16 +699,43 @@ void AmplifierView::paint(juce::Graphics& g)
     if (stageMode == StageMode::AmpHead)
     {
         auto head = stageBox.reduced(16.0f, 14.0f);
-        // Leather/Tolex outer cabinet
-        g.setColour(juce::Colour(0xFF16181D));
+        // 3D drop shadow + top leather handle
+        g.setColour(juce::Colours::black.withAlpha(0.65f));
+        g.fillRoundedRectangle(head.translated(4.0f, 7.0f), 12.0f);
+        g.setColour(juce::Colour(0xFF282B32));
+        g.fillRoundedRectangle(head.getCentreX() - 65.0f, head.getY() - 8.0f, 130.0f, 10.0f, 4.0f);
+
+        // 3D Leather/Tolex outer cabinet with beveled edges
+        juce::ColourGradient tolexGrad(juce::Colour(0xFF22252C), head.getX(), head.getY(),
+                                       juce::Colour(0xFF101216), head.getX(), head.getBottom(), false);
+        g.setGradientFill(tolexGrad);
         g.fillRoundedRectangle(head, 12.0f);
         g.setColour(Theme::borderStrong);
         g.drawRoundedRectangle(head, 12.0f, 2.0f);
 
-        // Grille Cloth
+        // 3D Corner Protectors
+        g.setColour(juce::Colour(0xFF2C313A));
+        g.fillRoundedRectangle(head.getX(), head.getY(), 22.0f, 22.0f, 4.0f);
+        g.fillRoundedRectangle(head.getRight() - 22.0f, head.getY(), 22.0f, 22.0f, 4.0f);
+        g.fillRoundedRectangle(head.getX(), head.getBottom() - 22.0f, 22.0f, 22.0f, 4.0f);
+        g.fillRoundedRectangle(head.getRight() - 22.0f, head.getBottom() - 22.0f, 22.0f, 22.0f, 4.0f);
+
+        // 3D Recessed Grille Cloth + Glowing Vacuum Tubes
         auto grille = head.reduced(14.0f, 12.0f).withTrimmedBottom(head.getHeight() * 0.42f);
-        g.setColour(juce::Colour(0xFF101216));
+        g.setColour(juce::Colour(0xFF0D0F13));
         g.fillRoundedRectangle(grille, 6.0f);
+        if (!audioEngine.getAmplifier().isBypassed())
+        {
+            for (int t = 0; t < 4; ++t)
+            {
+                const float tx = grille.getX() + 42.0f + t * 34.0f;
+                const float ty = grille.getBottom() - 26.0f;
+                g.setColour(Theme::accentOrange.withAlpha(0.22f));
+                g.fillEllipse(tx - 6.0f, ty - 4.0f, 22.0f, 26.0f);
+                g.setColour(Theme::accentOrange.withAlpha(0.75f));
+                g.fillRoundedRectangle(tx, ty, 10.0f, 18.0f, 3.0f);
+            }
+        }
         g.setColour(juce::Colours::white.withAlpha(0.04f));
         for (float y = grille.getY() + 4.0f; y < grille.getBottom(); y += 4.0f)
             g.drawHorizontalLine(static_cast<int>(y), grille.getX() + 4.0f, grille.getRight() - 4.0f);
@@ -706,21 +791,93 @@ void AmplifierView::paint(juce::Graphics& g)
     }
     else if (stageMode == StageMode::CabinetMixer)
     {
-        // Cabinet & 3D Speaker Cone Visual
+        // 3D Studio Room + Cabinet + Draggable Microphone Stage
         auto cabVisual = stageBox.reduced(14.0f).removeFromLeft(stageBox.getWidth() * 0.44f);
-        g.setColour(juce::Colour(0xFF14161B));
+        cab3dStageRect = cabVisual;
+
+        // 3D Studio wall & perspective floor grid
+        juce::ColourGradient studioGrad(juce::Colour(0xFF1A1D24), cabVisual.getX(), cabVisual.getY(),
+                                        juce::Colour(0xFF0A0C10), cabVisual.getX(), cabVisual.getBottom(), false);
+        g.setGradientFill(studioGrad);
         g.fillRoundedRectangle(cabVisual, 8.0f);
+
+        g.setColour(juce::Colours::white.withAlpha(0.06f));
+        const float floorY = cabVisual.getBottom() - cabVisual.getHeight() * 0.28f;
+        for (int i = 0; i <= 6; ++i)
+        {
+            const float xTop = cabVisual.getX() + 20.0f + i * (cabVisual.getWidth() - 40.0f) / 6.0f;
+            const float xBot = cabVisual.getX() + i * cabVisual.getWidth() / 6.0f;
+            g.drawLine(xTop, floorY, xBot, cabVisual.getBottom(), 1.0f);
+        }
+        g.drawHorizontalLine(static_cast<int>(floorY), cabVisual.getX(), cabVisual.getRight());
+
+        // 3D Speaker Cabinet Box
+        auto cabBox = cabVisual.reduced(28.0f, 22.0f);
+        g.setColour(juce::Colours::black.withAlpha(0.6f));
+        g.fillRoundedRectangle(cabBox.translated(6.0f, 8.0f), 8.0f);
+        g.setColour(juce::Colour(0xFF1E222A));
+        g.fillRoundedRectangle(cabBox, 8.0f);
+        g.setColour(Theme::borderStrong);
+        g.drawRoundedRectangle(cabBox, 8.0f, 2.0f);
+
+        auto draw3dCone = [&g](juce::Rectangle<float> r)
+        {
+            g.setColour(juce::Colour(0xFF14161B));
+            g.fillEllipse(r);
+            g.setColour(juce::Colour(0xFF2B303A));
+            g.drawEllipse(r.reduced(2.0f), 2.5f);
+            g.setColour(juce::Colour(0xFF1C2027));
+            g.fillEllipse(r.reduced(r.getWidth() * 0.14f));
+            g.setColour(juce::Colour(0xFF0D0F12));
+            g.fillEllipse(r.reduced(r.getWidth() * 0.36f));
+        };
+
+        const auto cabType = audioEngine.getCabinet().getSelectedCabinet();
+        if (cabType <= BuiltinCabinet::Cab1x12Alnico)
+        {
+            const float sz = juce::jmin(cabBox.getWidth(), cabBox.getHeight()) * 0.76f;
+            draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() - sz * 0.5f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
+        }
+        else if (cabType <= BuiltinCabinet::Cab2x12Jazz)
+        {
+            const float sz = cabBox.getHeight() * 0.65f;
+            draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() - sz - 4.0f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
+            draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() + 4.0f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
+        }
+        else
+        {
+            const float sz = cabBox.getHeight() * 0.43f;
+            for (int row = 0; row < 2; ++row)
+                for (int col = 0; col < 2; ++col)
+                {
+                    const float sx = cabBox.getCentreX() + (col == 0 ? -sz - 3.0f : 3.0f);
+                    const float sy = cabBox.getCentreY() + (row == 0 ? -sz - 2.0f : 2.0f);
+                    draw3dCone(juce::Rectangle<float>(sx, sy, sz, sz));
+                }
+        }
+
+        // Interactive 3D Microphone Capsule & Stand
+        const float ax = audioEngine.getCabinet().getMicAxis();
+        const float dt = audioEngine.getCabinet().getMicDistance();
+        const float micX = cabBox.getCentreX() + ax * (cabBox.getWidth() * 0.36f);
+        const float micY = cabBox.getCentreY() + dt * (cabBox.getHeight() * 0.34f);
+
+        // Sound cone / laser grid
+        g.setColour(Theme::accentOrange.withAlpha(0.28f));
+        g.drawLine(micX, micY, cabBox.getCentreX(), cabBox.getCentreY(), 1.5f);
+
+        // Mic stand pole
+        g.setColour(juce::Colour(0xFF7D8590));
+        g.drawLine(micX, micY + 8.0f, micX, cabVisual.getBottom() - 6.0f, 3.0f);
+
+        // Mic capsule head
+        g.setColour(Theme::accentOrange);
+        g.fillEllipse(micX - 8.0f, micY - 8.0f, 16.0f, 16.0f);
+        g.setColour(juce::Colours::white);
+        g.drawEllipse(micX - 8.0f, micY - 8.0f, 16.0f, 16.0f, 1.5f);
+
         g.setColour(Theme::borderSubtle);
         g.drawRoundedRectangle(cabVisual, 8.0f, 1.0f);
-
-        const float sz = juce::jmin(cabVisual.getWidth(), cabVisual.getHeight()) * 0.72f;
-        auto cone = juce::Rectangle<float>(cabVisual.getCentreX() - sz * 0.5f, cabVisual.getCentreY() - sz * 0.5f, sz, sz);
-        g.setColour(juce::Colour(0xFF242830));
-        g.fillEllipse(cone);
-        g.setColour(Theme::accentOrange.withAlpha(0.55f));
-        g.drawEllipse(cone, 2.0f);
-        g.setColour(juce::Colour(0xFF101216));
-        g.fillEllipse(cone.reduced(sz * 0.34f));
     }
     else
     {
@@ -808,17 +965,19 @@ void AmplifierView::resized()
 
     area.removeFromRight(10);
 
-    // Top Studio Strip: Preset + Stage Switcher + Live Value
+    // Top Studio Strip: Preset + Stage Switcher + Auto Gate + Live Value
     auto topStrip = area.removeFromTop(30);
-    presetCombo.setBounds(topStrip.removeFromLeft(185));
-    topStrip.removeFromLeft(8);
-    stageAmpBtn.setBounds(topStrip.removeFromLeft(110));
-    topStrip.removeFromLeft(5);
-    stagePedalBtn.setBounds(topStrip.removeFromLeft(105));
-    topStrip.removeFromLeft(5);
-    stageCabBtn.setBounds(topStrip.removeFromLeft(120));
-    topStrip.removeFromLeft(5);
-    stageTunerBtn.setBounds(topStrip.removeFromLeft(115));
+    presetCombo.setBounds(topStrip.removeFromLeft(168));
+    topStrip.removeFromLeft(6);
+    stageAmpBtn.setBounds(topStrip.removeFromLeft(98));
+    topStrip.removeFromLeft(4);
+    stagePedalBtn.setBounds(topStrip.removeFromLeft(96));
+    topStrip.removeFromLeft(4);
+    stageCabBtn.setBounds(topStrip.removeFromLeft(108));
+    topStrip.removeFromLeft(4);
+    stageTunerBtn.setBounds(topStrip.removeFromLeft(98));
+    topStrip.removeFromLeft(6);
+    autoGateBtn.setBounds(topStrip.removeFromLeft(116));
     liveReadoutLabel.setBounds(topStrip);
 
     area.removeFromTop(8);
@@ -877,28 +1036,75 @@ void AmplifierView::resized()
     }
     else if (stageMode == StageMode::CabinetMixer)
     {
-        auto mixArea = area.reduced(18);
-        mixArea.removeFromLeft(static_cast<int>(area.getWidth() * 0.46f));
-        auto topR = mixArea.removeFromTop(32);
-        cabStatusLabel.setBounds(topR.removeFromLeft(220));
-        cabBypassBtn.setBounds(topR.removeFromRight(90));
-        mixArea.removeFromTop(10);
-        loadIrBtn.setBounds(mixArea.removeFromTop(32).removeFromLeft(220));
-        mixArea.removeFromTop(18);
+        auto mixArea = area.reduced(16);
+        mixArea.removeFromLeft(static_cast<int>(area.getWidth() * 0.45f));
+        auto topR = mixArea.removeFromTop(28);
+        cabStatusLabel.setBounds(topR.removeFromLeft(185));
+        loadIrBtn.setBounds(topR.removeFromLeft(130));
+        cabBypassBtn.setBounds(topR.removeFromRight(80));
+        mixArea.removeFromTop(8);
 
-        const int kw = (mixArea.getWidth() - 24) / 4;
-        auto placeMix = [&](KnobUnit& k)
+        auto micRow = mixArea.removeFromTop(26);
+        const int mw = (micRow.getWidth() - 12) / 4;
+        for (int m = 0; m < 4; ++m)
         {
-            auto col = mixArea.removeFromLeft(kw);
-            k.label.setBounds(col.removeFromTop(20));
-            k.slider.setBounds(col.removeFromTop(125));
-            mixArea.removeFromLeft(8);
+            micModelButtons[static_cast<size_t>(m)]->setBounds(micRow.removeFromLeft(mw));
+            micRow.removeFromLeft(4);
+        }
+        mixArea.removeFromTop(10);
+
+        const int rowH = (mixArea.getHeight() - 8) / 2;
+        auto r1 = mixArea.removeFromTop(rowH);
+        mixArea.removeFromTop(8);
+        auto r2 = mixArea;
+
+        auto placeKnob = [](juce::Rectangle<int> col, KnobUnit& k)
+        {
+            k.label.setBounds(col.removeFromTop(16));
+            k.slider.setBounds(col);
         };
-        placeMix(cabLevelKnob);
-        placeMix(inputGainKnob);
-        placeMix(outputGainKnob);
-        placeMix(masterVolKnob);
+
+        const int kw1 = (r1.getWidth() - 18) / 4;
+        for (auto* k : { &micAxisKnob, &micDistKnob, &roomMixKnob, &cabLevelKnob })
+        {
+            placeKnob(r1.removeFromLeft(kw1), *k);
+            r1.removeFromLeft(6);
+        }
+
+        const int kw2 = (r2.getWidth() - 12) / 3;
+        for (auto* k : { &inputGainKnob, &outputGainKnob, &masterVolKnob })
+        {
+            placeKnob(r2.removeFromLeft(kw2), *k);
+            r2.removeFromLeft(6);
+        }
     }
+}
+
+void AmplifierView::mouseDown(const juce::MouseEvent& e)
+{
+    if (stageMode == StageMode::CabinetMixer && cab3dStageRect.contains(e.position))
+        handleMicStageDrag(e.position);
+}
+
+void AmplifierView::mouseDrag(const juce::MouseEvent& e)
+{
+    if (stageMode == StageMode::CabinetMixer && cab3dStageRect.contains(e.position))
+        handleMicStageDrag(e.position);
+}
+
+void AmplifierView::handleMicStageDrag(juce::Point<float> pos)
+{
+    auto cabBox = cab3dStageRect.reduced(28.0f, 22.0f);
+    const float ax = juce::jlimit(0.0f, 1.0f, (pos.x - cabBox.getCentreX()) / (cabBox.getWidth() * 0.36f));
+    const float dt = juce::jlimit(0.0f, 1.0f, (pos.y - cabBox.getCentreY()) / (cabBox.getHeight() * 0.34f));
+
+    audioEngine.getCabinet().setMicAxis(ax);
+    audioEngine.getCabinet().setMicDistance(dt);
+    micAxisKnob.slider.setValue(ax * 100.0, juce::dontSendNotification);
+    micDistKnob.slider.setValue(dt * 100.0, juce::dontSendNotification);
+    liveReadoutLabel.setText("Mic: " + juce::String(ax * 100.0f, 0) + "% / " + juce::String(dt * 100.0f, 0) + "%",
+                             juce::dontSendNotification);
+    repaint();
 }
 
 } // namespace mcamp

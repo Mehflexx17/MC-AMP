@@ -24,6 +24,8 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
     void refreshFromEngine();
@@ -37,12 +39,14 @@ private:
     void rebuildGearBrowser();
     void rebuildPedalboard();
     void rebuildSignalFlow();
+    void handleMicStageDrag(juce::Point<float> pos);
 
     AudioEngine& audioEngine;
     PresetManager& presetManager;
 
     StageMode stageMode = StageMode::AmpHead;
     GearTab gearTab = GearTab::Amps;
+    juce::Rectangle<float> cab3dStageRect;
 
     // Top-left preset & stage switcher strip inside Studio
     juce::ComboBox presetCombo;
@@ -50,6 +54,7 @@ private:
     juce::TextButton stagePedalBtn;
     juce::TextButton stageCabBtn;
     juce::TextButton stageTunerBtn;
+    juce::TextButton autoGateBtn;
     juce::Label liveReadoutLabel;
 
     // Stage 1: Realistic Amp Head controls
@@ -67,10 +72,14 @@ private:
     std::vector<std::unique_ptr<StompboxPedalComponent>> pedalComponents;
     juce::Label emptyPedalboardLabel;
 
-    // Stage 3: Cabinet & Room Mixer
+    // Stage 3: Cabinet & Room Mixer + Mic Placement
     juce::TextButton cabBypassBtn;
     juce::TextButton loadIrBtn;
     juce::Label cabStatusLabel;
+    std::array<std::unique_ptr<juce::TextButton>, 4> micModelButtons;
+    KnobUnit micAxisKnob;
+    KnobUnit micDistKnob;
+    KnobUnit roomMixKnob;
     KnobUnit cabLevelKnob;
     KnobUnit inputGainKnob;
     KnobUnit outputGainKnob;

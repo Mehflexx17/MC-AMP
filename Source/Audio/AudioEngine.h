@@ -60,6 +60,9 @@ public:
     bool isOutputClipping() const noexcept { return outputClip.load(std::memory_order_relaxed); }
     void resetClipIndicators() noexcept;
 
+    // Auto-calibrate Noise Gate threshold from current input noise floor
+    float autoCalibrateNoiseGate();
+
     double getCpuUsagePercent() const noexcept;
     double getCurrentSampleRate() const noexcept;
     int getCurrentBufferSize() const noexcept;

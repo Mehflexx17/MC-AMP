@@ -127,58 +127,79 @@ void StompboxPedalComponent::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat().reduced(2.0f);
 
-    // Top 1/4" input/output jack plugs
-    g.setColour(juce::Colour(0xFF7D8590));
-    g.fillRoundedRectangle(bounds.getX() + 18.0f, 0.0f, 12.0f, 7.0f, 2.0f);
-    g.fillRoundedRectangle(bounds.getRight() - 30.0f, 0.0f, 12.0f, 7.0f, 2.0f);
+    // 3D Top 1/4" input/output jack plugs with metallic ring
+    for (float jx : { bounds.getX() + 18.0f, bounds.getRight() - 32.0f })
+    {
+        g.setColour(juce::Colour(0xFF3B4048));
+        g.fillRoundedRectangle(jx, 0.0f, 14.0f, 8.0f, 2.0f);
+        g.setColour(juce::Colour(0xFFB8C0CC));
+        g.fillRoundedRectangle(jx + 2.0f, 1.0f, 10.0f, 5.0f, 1.5f);
+    }
 
-    bounds.removeFromTop(4.0f);
+    bounds.removeFromTop(5.0f);
     const auto baseCol = getPedalColour(effect.getType());
 
-    // Drop shadow
-    g.setColour(juce::Colours::black.withAlpha(0.55f));
-    g.fillRoundedRectangle(bounds.translated(2.0f, 3.0f), 10.0f);
+    // 3D deep cast shadow
+    g.setColour(juce::Colours::black.withAlpha(0.65f));
+    g.fillRoundedRectangle(bounds.translated(4.0f, 6.0f), 11.0f);
 
-    // Metallic stompbox body
-    juce::ColourGradient grad(baseCol.brighter(0.20f), bounds.getX(), bounds.getY(),
-                              baseCol.darker(0.38f), bounds.getX(), bounds.getBottom(), false);
+    // 3D lower/side extruded chassis depth
+    auto sideDepth = bounds.translated(2.0f, 3.0f);
+    g.setColour(baseCol.darker(0.65f));
+    g.fillRoundedRectangle(sideDepth, 10.0f);
+
+    // Main 3D metallic stompbox face
+    juce::ColourGradient grad(baseCol.brighter(0.28f), bounds.getX(), bounds.getY(),
+                              baseCol.darker(0.35f), bounds.getRight(), bounds.getBottom(), false);
     g.setGradientFill(grad);
     g.fillRoundedRectangle(bounds, 10.0f);
 
-    g.setColour(isSelected ? Theme::accentOrange : juce::Colours::white.withAlpha(0.28f));
-    g.drawRoundedRectangle(bounds, 10.0f, isSelected ? 2.2f : 1.0f);
+    // Top specular bevel highlight
+    g.setColour(juce::Colours::white.withAlpha(0.28f));
+    g.drawLine(bounds.getX() + 10.0f, bounds.getY() + 1.5f, bounds.getRight() - 10.0f, bounds.getY() + 1.5f, 1.5f);
 
-    // Corner screws
-    g.setColour(juce::Colours::silver.withAlpha(0.75f));
-    for (auto pt : { juce::Point<float>(bounds.getX() + 7, bounds.getY() + 7),
-                     juce::Point<float>(bounds.getRight() - 7, bounds.getY() + 7),
-                     juce::Point<float>(bounds.getX() + 7, bounds.getBottom() - 7),
-                     juce::Point<float>(bounds.getRight() - 7, bounds.getBottom() - 7) })
+    g.setColour(isSelected ? Theme::accentOrange : juce::Colours::white.withAlpha(0.22f));
+    g.drawRoundedRectangle(bounds, 10.0f, isSelected ? 2.4f : 1.0f);
+
+    // 3D Corner Phillips screws
+    for (auto pt : { juce::Point<float>(bounds.getX() + 8, bounds.getY() + 8),
+                     juce::Point<float>(bounds.getRight() - 8, bounds.getY() + 8),
+                     juce::Point<float>(bounds.getX() + 8, bounds.getBottom() - 8),
+                     juce::Point<float>(bounds.getRight() - 8, bounds.getBottom() - 8) })
     {
-        g.fillEllipse(pt.x - 2.2f, pt.y - 2.2f, 4.4f, 4.4f);
+        g.setColour(juce::Colour(0xFF9EA6B2));
+        g.fillEllipse(pt.x - 3.0f, pt.y - 3.0f, 6.0f, 6.0f);
+        g.setColour(juce::Colour(0xFF282C34));
+        g.drawLine(pt.x - 1.5f, pt.y, pt.x + 1.5f, pt.y, 1.0f);
     }
 
-    // Status LED
+    // 3D Glowing Status LED with chrome bezel
     const bool active = !effect.isBypassed();
-    auto ledRect = juce::Rectangle<float>(bounds.getCentreX() - 4.5f, bounds.getY() + 9.0f, 9.0f, 9.0f);
+    auto ledRect = juce::Rectangle<float>(bounds.getCentreX() - 5.0f, bounds.getY() + 9.0f, 10.0f, 10.0f);
+    g.setColour(juce::Colour(0xFF20242A));
+    g.fillEllipse(ledRect.expanded(1.5f));
     if (active)
     {
         g.setColour(Theme::meterRed.withAlpha(0.45f));
-        g.fillEllipse(ledRect.expanded(3.0f));
+        g.fillEllipse(ledRect.expanded(4.0f));
     }
-    g.setColour(active ? juce::Colour(0xFFFF3B30) : juce::Colour(0xFF3A1A1A));
+    g.setColour(active ? juce::Colour(0xFFFF3B30) : juce::Colour(0xFF421414));
     g.fillEllipse(ledRect);
 
-    // Pedal Name
-    auto titleRect = bounds.withTrimmedTop(20.0f).removeFromTop(18.0f).reduced(6.0f, 0.0f);
+    // Pedal Nameplate
+    auto titleRect = bounds.withTrimmedTop(21.0f).removeFromTop(18.0f).reduced(8.0f, 0.0f);
+    g.setColour(juce::Colours::black.withAlpha(0.35f));
+    g.fillRoundedRectangle(titleRect, 3.0f);
     g.setColour(juce::Colours::white);
-    g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
     g.drawText(tr(effect.getNameKey()).toUpperCase(), titleRect, juce::Justification::centred, true);
 
-    // Footswitch rubber pad area
-    auto padRect = bounds.withTrimmedTop(bounds.getHeight() - 48.0f).reduced(10.0f, 6.0f);
-    g.setColour(juce::Colours::black.withAlpha(0.38f));
+    // 3D Rubber Footswitch Pad & Chrome Hex Nut
+    auto padRect = bounds.withTrimmedTop(bounds.getHeight() - 48.0f).reduced(10.0f, 5.0f);
+    g.setColour(juce::Colour(0xFF14161A));
     g.fillRoundedRectangle(padRect, 6.0f);
+    g.setColour(juce::Colours::white.withAlpha(0.10f));
+    g.drawRoundedRectangle(padRect, 6.0f, 1.0f);
 }
 
 void StompboxPedalComponent::resized()

@@ -138,7 +138,13 @@ void AmplifierEngine::process(float* left, float* right, int numSamples) noexcep
             preDrive = 4.5f + gNorm * 24.0f; stage2Drive = 3.0f + gNorm * 6.0f; asymBias = 0.14f; twoStage = true; break;
     }
 
-    const float masterGain = 0.15f + mNorm * 1.45f;
+    const float masterGain = 0.25f + mNorm * 1.15f;
+    // Balanced output trim per amp model so Clean/Crunch/HighGain sit at consistent loudness
+    float modelTrim = 0.72f;
+    if (m <= 2) modelTrim = 0.88f;
+    else if (m <= 5) modelTrim = 0.76f;
+    else if (m <= 8) modelTrim = 0.68f;
+    else modelTrim = 0.60f;
 
     auto processChannel = [&](float* buf, ChannelState& ch) noexcept
     {
@@ -164,12 +170,12 @@ void AmplifierEngine::process(float* left, float* right, int numSamples) noexcep
             x = ch.midFilter.process(x);
             x = ch.trebleFilter.process(x);
 
-            // Power amp Presence + Master saturation
+            // Power amp Presence + Master saturation + smooth limiter
             x = ch.presenceFilter.process(x);
             x = dsp::softClipTanh(x * masterGain);
             x = ch.postLpf.process(x);
 
-            buf[i] = juce::jlimit(-1.0f, 1.0f, x * 0.72f);
+            buf[i] = juce::jlimit(-0.96f, 0.96f, std::tanh(x * modelTrim * 1.15f));
         }
     };
 

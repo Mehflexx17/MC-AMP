@@ -276,6 +276,11 @@ void LocalizationManager::initializeDictionaries()
     add("studio.stage_cab", "KABİN & MİKSER", "CABINET & MIXER");
     add("studio.stage_tuner", "TUNER (AKORT)", "TUNER");
     add("studio.tuner_play", "Akort etmek için bir tel çalın...", "Pluck a string to tune...");
+    add("studio.auto_gate", "OTO NOISE GATE", "AUTO GATE");
+    add("cab.mic_model", "Mikrofon", "Microphone");
+    add("cab.mic_axis", "Eksen (Merkez-Kenar)", "Axis (Cap-Edge)");
+    add("cab.mic_distance", "Mesafe (Yakın-Uzak)", "Distance (Close-Far)");
+    add("cab.room_mix", "Stüdyo Odası", "Studio Room");
     add("studio.tab_amps", "AMFİLER", "AMPS");
     add("studio.tab_pedals", "PEDALLAR", "PEDALS");
     add("studio.tab_cabs", "KABİNLER", "CABS");

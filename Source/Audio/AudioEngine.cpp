@@ -128,6 +128,46 @@ void AudioEngine::resetClipIndicators() noexcept
     outputClip.store(false, std::memory_order_relaxed);
 }
 
+float AudioEngine::autoCalibrateNoiseGate()
+{
+    const float peak = juce::jmax(inputLevelL.load(std::memory_order_relaxed),
+                                  inputLevelR.load(std::memory_order_relaxed));
+    const float floorDb = 20.0f * std::log10(juce::jmax(0.0002f, peak));
+    const float targetThreshDb = juce::jlimit(-72.0f, -22.0f, floorDb + 8.0f);
+
+    int gateIdx = -1;
+    for (int i = 0; i < effectsChain.getNumEffects(); ++i)
+    {
+        if (auto* fx = effectsChain.getEffect(i))
+        {
+            if (fx->getType() == EffectType::NoiseGate)
+            {
+                gateIdx = i;
+                break;
+            }
+        }
+    }
+
+    if (gateIdx < 0)
+    {
+        gateIdx = effectsChain.addEffect(EffectType::NoiseGate);
+        if (gateIdx > 0)
+            effectsChain.moveEffect(gateIdx, 0);
+        gateIdx = 0;
+    }
+
+    if (auto* gate = effectsChain.getEffect(gateIdx))
+    {
+        gate->setBypassed(false);
+        gate->setParameterValue(0, targetThreshDb); // threshold
+        gate->setParameterValue(1, 1.2f);           // fast attack
+        gate->setParameterValue(2, 85.0f);          // smooth hold
+        gate->setParameterValue(3, 130.0f);         // natural release
+    }
+
+    return targetThreshDb;
+}
+
 double AudioEngine::getCpuUsagePercent() const noexcept
 {
     return deviceManager.getCpuUsage() * 100.0;

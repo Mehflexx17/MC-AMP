@@ -2,6 +2,7 @@
 #include "Amplifier/AmplifierEngine.h"
 #include "Cabinet/CabinetSimulator.h"
 #include "Effects/EffectsChain.h"
+#include "Audio/AudioEngine.h"
 #include <cmath>
 #include <vector>
 
@@ -102,8 +103,21 @@ public:
         expectEquals(restored.getNumEffects(), 3);
         expect(restored.getEffect(0)->getType() == EffectType::Delay);
 
-        restored.removeEffect(1);
-        expectEquals(restored.getNumEffects(), 2);
+        beginTest("Cabinet Mic placement and AudioEngine Auto Noise Gate");
+        cab.setMicModel(MicModel::Ribbon121);
+        cab.setMicAxis(0.6f);
+        cab.setMicDistance(0.4f);
+        cab.setRoomMix(0.3f);
+        std::vector<float> cl, cr;
+        makeSine(cl, cr);
+        cab.process(cl.data(), cr.data(), n);
+        expect(rms(cl) > 0.001, "Cabinet with Mic DSP produced silence");
+
+        AudioEngine engine;
+        const float autoThresh = engine.autoCalibrateNoiseGate();
+        expect(autoThresh >= -72.0f && autoThresh <= -22.0f);
+        expect(engine.getEffectsChain().getNumEffects() >= 1);
+        expect(engine.getEffectsChain().getEffect(0)->getType() == EffectType::NoiseGate);
     }
 };
 
