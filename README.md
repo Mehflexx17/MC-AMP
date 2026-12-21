@@ -7,10 +7,9 @@
 ---
 
 ## Tanıtım Videosu
-
+(docs/media/tanitim.png)
 https://github.com/Mehflexx17/MC-AMP/raw/main/docs/media/tanitim.mp4
 
-*(Videoyu eklemek için 1 dakikalık `.mp4` dosyanızı `docs/media/tanitim.mp4` adıyla bu klasöre yüklemeniz yeterlidir.)*
 
 ---
 
