@@ -1,0 +1,149 @@
+#include "MainComponent.h"
+#include "HomeView.h"
+#include "AmplifierView.h"
+#include "EffectsView.h"
+#include "MidiView.h"
+#include "PresetsView.h"
+#include "SettingsView.h"
+
+namespace mcamp
+{
+
+MainComponent::MainComponent()
+{
+    setLookAndFeel(&lookAndFeel);
+    LocalizationManager::getInstance().addChangeListener(this);
+
+    audioEngine.initialise();
+    presetManager.initialise();
+    midiController.initialise();
+
+    auto syncAllViews = [this]
+    {
+        if (auto* h = dynamic_cast<HomeView*>(views[0].get())) h->syncFromEngine();
+        if (auto* a = dynamic_cast<AmplifierView*>(views[1].get())) a->refreshFromEngine();
+        if (auto* e = dynamic_cast<EffectsView*>(views[2].get())) e->refreshChain();
+    };
+
+    midiController.onProgramChange = [this, syncAllViews](int prog)
+    {
+        juce::String err;
+        if (presetManager.loadPresetByIndex(prog, err))
+            syncAllViews();
+    };
+
+    for (int i = 0; i < 6; ++i)
+    {
+        navButtons[i].setClickingTogglesState(false);
+        navButtons[i].onClick = [this, i] { selectSection(i); };
+        addAndMakeVisible(navButtons[i]);
+    }
+
+    views[0] = std::make_unique<HomeView>(audioEngine, midiController, presetManager, [this](int idx) { selectSection(idx); });
+    views[1] = std::make_unique<AmplifierView>(audioEngine);
+    views[2] = std::make_unique<EffectsView>(audioEngine);
+    views[3] = std::make_unique<MidiView>(midiController);
+    views[4] = std::make_unique<PresetsView>(presetManager, syncAllViews);
+    views[5] = std::make_unique<SettingsView>(audioEngine);
+
+    for (auto& v : views)
+        addChildComponent(*v);
+
+    statusLabel.setFont(juce::FontOptions(12.0f));
+    statusLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
+    addAndMakeVisible(statusLabel);
+
+    versionLabel.setFont(juce::FontOptions(12.0f));
+    versionLabel.setColour(juce::Label::textColourId, Theme::textMuted);
+    versionLabel.setJustificationType(juce::Justification::centredRight);
+    addAndMakeVisible(versionLabel);
+
+    updateTexts();
+    selectSection(0);
+}
+
+MainComponent::~MainComponent()
+{
+    midiController.shutdown();
+    audioEngine.shutdown();
+    LocalizationManager::getInstance().removeChangeListener(this);
+    setLookAndFeel(nullptr);
+}
+
+void MainComponent::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    updateTexts();
+}
+
+void MainComponent::updateTexts()
+{
+    navButtons[0].setButtonText(tr("nav.home"));
+    navButtons[1].setButtonText(tr("nav.amplifier"));
+    navButtons[2].setButtonText(tr("nav.effects"));
+    navButtons[3].setButtonText(tr("nav.midi"));
+    navButtons[4].setButtonText(tr("nav.presets"));
+    navButtons[5].setButtonText(tr("nav.settings"));
+
+    statusLabel.setText(tr("app.ready"), juce::dontSendNotification);
+    versionLabel.setText(tr("app.version", MC_AMP_VERSION_STR), juce::dontSendNotification);
+    repaint();
+}
+
+void MainComponent::selectSection(int index)
+{
+    if (index < 0 || index >= 6)
+        return;
+
+    activeSection = index;
+    for (int i = 0; i < 6; ++i)
+    {
+        navButtons[i].setToggleState(i == activeSection, juce::dontSendNotification);
+        views[i]->setVisible(i == activeSection);
+    }
+    repaint();
+}
+
+void MainComponent::paint(juce::Graphics& g)
+{
+    g.fillAll(Theme::bgBase);
+
+    auto topBar = getLocalBounds().removeFromTop(62);
+    g.setColour(Theme::bgDarkest);
+    g.fillRect(topBar);
+
+    g.setColour(Theme::borderSubtle);
+    g.drawLine(0.0f, 62.0f, static_cast<float>(getWidth()), 62.0f, 1.0f);
+
+    auto logoBounds = topBar.reduced(16, 10).removeFromLeft(160).toFloat();
+    LookAndFeel_McAmp::drawMcAmpLogo(g, logoBounds);
+
+    auto bottomBar = getLocalBounds().removeFromBottom(28);
+    g.setColour(Theme::bgDarkest);
+    g.fillRect(bottomBar);
+    g.setColour(Theme::borderSubtle);
+    g.drawLine(0.0f, static_cast<float>(bottomBar.getY()), static_cast<float>(getWidth()), static_cast<float>(bottomBar.getY()), 1.0f);
+}
+
+void MainComponent::resized()
+{
+    auto bounds = getLocalBounds();
+    auto topBar = bounds.removeFromTop(62);
+    topBar.removeFromLeft(184);
+    topBar.reduce(12, 13);
+
+    const int btnWidth = juce::jlimit(85, 130, (topBar.getWidth() - 50) / 6);
+    for (int i = 0; i < 6; ++i)
+    {
+        navButtons[i].setBounds(topBar.removeFromLeft(btnWidth));
+        topBar.removeFromLeft(8);
+    }
+
+    auto bottomBar = bounds.removeFromBottom(28).reduced(14, 4);
+    versionLabel.setBounds(bottomBar.removeFromRight(160));
+    statusLabel.setBounds(bottomBar);
+
+    for (auto& v : views)
+        v->setBounds(bounds);
+}
+
+} // namespace mcamp

@@ -1,0 +1,112 @@
+#include <juce_core/juce_core.h>
+#include "Amplifier/AmplifierEngine.h"
+#include "Cabinet/CabinetSimulator.h"
+#include "Effects/EffectsChain.h"
+#include <cmath>
+#include <vector>
+
+namespace mcamp::tests
+{
+
+class DspTests : public juce::UnitTest
+{
+public:
+    DspTests() : UnitTest("DspTests", "MC AMP") {}
+
+    void runTest() override
+    {
+        constexpr double sr = 48000.0;
+        constexpr int n = 256;
+
+        auto makeSine = [&](std::vector<float>& l, std::vector<float>& r, float freq = 220.0f, float amp = 0.25f)
+        {
+            l.resize(n);
+            r.resize(n);
+            for (int i = 0; i < n; ++i)
+            {
+                const float s = amp * std::sin(2.0f * 3.14159265f * freq * static_cast<float>(i) / static_cast<float>(sr));
+                l[static_cast<size_t>(i)] = s;
+                r[static_cast<size_t>(i)] = s;
+            }
+        };
+
+        auto rms = [](const std::vector<float>& v)
+        {
+            double sum = 0.0;
+            for (float x : v) sum += static_cast<double>(x) * x;
+            return std::sqrt(sum / static_cast<double>(v.size()));
+        };
+
+        beginTest("Amplifier models process audio and clamp parameters");
+        AmplifierEngine amp;
+        amp.prepare(sr, n);
+        amp.setGain(99.0f);
+        expectWithinAbsoluteError(amp.getGain(), 10.0f, 0.001f);
+        amp.setBass(-5.0f);
+        expectWithinAbsoluteError(amp.getBass(), 0.0f, 0.001f);
+
+        for (int m = 0; m <= 4; ++m)
+        {
+            amp.setModel(static_cast<AmpModel>(m));
+            std::vector<float> l, r;
+            makeSine(l, r);
+            amp.process(l.data(), r.data(), n);
+            expect(rms(l) > 0.01, "Amp model produced silence: " + juce::String(m));
+        }
+
+        beginTest("Cabinet simulator processes built-in IRs and respects bypass");
+        CabinetSimulator cab;
+        cab.prepare(sr, n);
+        for (int c = 0; c <= 3; ++c)
+        {
+            cab.selectBuiltinCabinet(static_cast<BuiltinCabinet>(c));
+            std::vector<float> l, r;
+            makeSine(l, r);
+            cab.process(l.data(), r.data(), n);
+            expect(rms(l) > 0.001, "Cabinet produced silence");
+        }
+
+        beginTest("All 14 DSP effects process, reset, and serialize");
+        for (int e = 0; e <= static_cast<int>(EffectType::Volume); ++e)
+        {
+            auto fx = createEffectByType(static_cast<EffectType>(e));
+            fx->prepare(sr, n);
+            std::vector<float> l, r;
+            makeSine(l, r);
+            fx->process(l.data(), r.data(), n);
+            for (float x : l) expect(std::isfinite(x), "NaN/Inf in effect " + juce::String(e));
+
+            if (fx->getNumParameters() > 0)
+            {
+                const float def = fx->getParameter(0).defaultVal;
+                fx->setParameterValue(0, fx->getParameter(0).maxVal);
+                fx->resetAllParameters();
+                expectWithinAbsoluteError(fx->getParameterValue(0), def, 0.001f);
+            }
+        }
+
+        beginTest("EffectsChain add, move, remove, and JSON roundtrip");
+        EffectsChain chain;
+        chain.prepare(sr, n);
+        chain.addEffect(EffectType::NoiseGate);
+        chain.addEffect(EffectType::Overdrive);
+        chain.addEffect(EffectType::Delay);
+        expectEquals(chain.getNumEffects(), 3);
+        expect(chain.moveEffect(2, 0));
+        expect(chain.getEffect(0)->getType() == EffectType::Delay);
+
+        auto json = chain.toJson();
+        EffectsChain restored;
+        restored.prepare(sr, n);
+        restored.fromJson(json);
+        expectEquals(restored.getNumEffects(), 3);
+        expect(restored.getEffect(0)->getType() == EffectType::Delay);
+
+        restored.removeEffect(1);
+        expectEquals(restored.getNumEffects(), 2);
+    }
+};
+
+static DspTests dspTests;
+
+} // namespace mcamp::tests

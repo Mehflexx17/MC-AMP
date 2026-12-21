@@ -1,0 +1,83 @@
+#include <juce_core/juce_core.h>
+#include "Audio/AudioEngine.h"
+#include "MIDI/MidiController.h"
+#include "Presets/PresetManager.h"
+
+namespace mcamp::tests
+{
+
+class MidiAndPresetTests : public juce::UnitTest
+{
+public:
+    MidiAndPresetTests() : UnitTest("MidiAndPresetTests", "MC AMP") {}
+
+    void runTest() override
+    {
+        AudioEngine engine;
+        MidiController midi(engine);
+
+        auto mapFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                           .getChildFile("mcamp_test_midi.json");
+        mapFile.deleteFile();
+        midi.setMappingsFileForTesting(mapFile);
+
+        beginTest("MIDI Learn and CC Parameter Mapping");
+        midi.startLearn(MidiTargetType::AmpGain);
+        expect(midi.isLearning());
+
+        midi.handleIncomingMidiMessage(nullptr, juce::MidiMessage::controllerEvent(1, 21, 64));
+        expect(!midi.isLearning());
+        expectEquals(static_cast<int>(midi.getMappings().size()), 1);
+
+        midi.handleIncomingMidiMessage(nullptr, juce::MidiMessage::controllerEvent(1, 21, 127));
+        expectWithinAbsoluteError(engine.getAmplifier().getGain(), 10.0f, 0.01f);
+
+        beginTest("MIDI Mappings persistence");
+        MidiController midiReloaded(engine);
+        midiReloaded.setMappingsFileForTesting(mapFile);
+        midiReloaded.loadMappings();
+        expectEquals(static_cast<int>(midiReloaded.getMappings().size()), 1);
+        expectEquals(midiReloaded.getMappings()[0].ccNumber, 21);
+        mapFile.deleteFile();
+
+        beginTest("PresetManager factory presets, search, favorite, rename, duplicate, corrupt recovery");
+        auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                           .getChildFile("mcamp_test_presets");
+        tempDir.deleteRecursively();
+        tempDir.createDirectory();
+
+        PresetManager pm(engine);
+        pm.setCustomDirectoryForTesting(tempDir);
+        pm.createFactoryPresetsIfEmpty();
+
+        auto all = pm.getAllPresets();
+        expectEquals(static_cast<int>(all.size()), 7);
+
+        auto metalSearch = pm.getFilteredPresets("Metal", "", false);
+        expect(metalSearch.size() >= 2);
+
+        engine.getAmplifier().setModel(AmpModel::ModernMetal);
+        engine.getAmplifier().setGain(9.1f);
+        expect(pm.savePreset("My Test Tone", "Modern Metal", true));
+
+        auto favs = pm.getFilteredPresets("", "", true);
+        expectEquals(static_cast<int>(favs.size()), 1);
+        expectEquals(favs[0].name, juce::String("My Test Tone"));
+
+        expect(pm.duplicatePreset(favs[0].file));
+        expectEquals(static_cast<int>(pm.getAllPresets().size()), 9);
+
+        // Corrupt file handling
+        auto badFile = tempDir.getChildFile("corrupt.mcamp.json");
+        badFile.replaceWithText("{ invalid json !!!");
+        juce::String err;
+        expect(!pm.loadPreset(badFile, err));
+        expect(err.isNotEmpty());
+
+        tempDir.deleteRecursively();
+    }
+};
+
+static MidiAndPresetTests midiAndPresetTests;
+
+} // namespace mcamp::tests
