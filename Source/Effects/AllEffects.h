@@ -25,6 +25,8 @@ public:
 private:
     float envelope = 0.0f;
     float gain = 1.0f;
+    int holdCounter = 0;
+    bool gateOpen = false;
 };
 
 class CompressorEffect final : public EffectBase

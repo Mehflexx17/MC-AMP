@@ -37,31 +37,62 @@ juce::String getEffectDescriptionKey(EffectType type)
     return createEffectByType(type)->getDescriptionKey();
 }
 
-// 1. Noise Gate
+// 1. Noise Gate (Hysteresis + Hold + Smooth Attack/Release + Attenuation Range)
 NoiseGateEffect::NoiseGateEffect() : EffectBase(EffectType::NoiseGate)
 {
-    addParam("threshold", "Threshold", "dB", -80.0f, -10.0f, -50.0f, 0.5f);
-    addParam("attack", "Attack", "ms", 0.5f, 30.0f, 2.0f, 0.5f);
-    addParam("release", "Release", "ms", 10.0f, 500.0f, 80.0f, 5.0f);
+    addParam("threshold", "Threshold", "dB", -80.0f, -10.0f, -48.0f, 0.5f);
+    addParam("attack",    "Attack",    "ms", 0.2f, 25.0f, 1.5f, 0.2f);
+    addParam("hold",      "Hold",      "ms", 10.0f, 400.0f, 75.0f, 5.0f);
+    addParam("release",   "Release",   "ms", 15.0f, 600.0f, 120.0f, 5.0f);
 }
 
 void NoiseGateEffect::prepare(double sr, int) { sampleRate = sr > 0.0 ? sr : 48000.0; reset(); }
-void NoiseGateEffect::reset() { envelope = 0.0f; gain = 1.0f; }
+void NoiseGateEffect::reset() { envelope = 0.0f; gain = 1.0f; holdCounter = 0; gateOpen = false; }
 
 void NoiseGateEffect::process(float* left, float* right, int numSamples) noexcept
 {
     if (isBypassed() || left == nullptr) return;
-    const float threshLin = std::pow(10.0f, params[0].get() / 20.0f);
-    const float attCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * params[1].get() * 0.001f));
-    const float relCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * params[2].get() * 0.001f));
+
+    const float openThresh  = std::pow(10.0f, params[0].get() / 20.0f);
+    const float closeThresh = openThresh * 0.5f; // -6 dB hysteresis prevents chatter
+    const float attCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * juce::jmax(0.0002f, params[1].get() * 0.001f)));
+    const int holdSamples = static_cast<int>(sampleRate * params[2].get() * 0.001);
+    const float relCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * juce::jmax(0.01f, params[3].get() * 0.001f)));
+
+    const float envAtt = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.0015f));
+    const float envRel = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.040f));
 
     for (int i = 0; i < numSamples; ++i)
     {
         const float peak = juce::jmax(std::abs(left[i]), right != nullptr ? std::abs(right[i]) : 0.0f);
-        envelope = (peak > envelope) ? (0.2f * peak + 0.8f * envelope) : (0.002f * peak + 0.998f * envelope);
-        const float targetGain = (envelope >= threshLin) ? 1.0f : 0.0f;
-        const float coeff = (targetGain > gain) ? attCoeff : relCoeff;
-        gain = dsp::flushDenormal(targetGain + coeff * (gain - targetGain));
+        const float eCoeff = (peak > envelope) ? envAtt : envRel;
+        envelope = dsp::flushDenormal(peak + eCoeff * (envelope - peak));
+
+        if (envelope >= openThresh)
+        {
+            gateOpen = true;
+            holdCounter = holdSamples;
+        }
+        else if (gateOpen)
+        {
+            if (envelope >= closeThresh)
+            {
+                holdCounter = holdSamples;
+            }
+            else if (holdCounter > 0)
+            {
+                --holdCounter;
+            }
+            else
+            {
+                gateOpen = false;
+            }
+        }
+
+        const float targetGain = gateOpen ? 1.0f : 0.0f;
+        const float gCoeff = (targetGain > gain) ? attCoeff : relCoeff;
+        gain = dsp::flushDenormal(targetGain + gCoeff * (gain - targetGain));
+
         left[i] *= gain;
         if (right != nullptr) right[i] *= gain;
     }

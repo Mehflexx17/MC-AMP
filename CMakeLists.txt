@@ -23,6 +23,7 @@ endif()
 set(MC_AMP_CORE_SOURCES
     Source/Localization/LocalizationManager.cpp
     Source/Settings/AppSettings.cpp
+    Source/Settings/UpdateChecker.cpp
     Source/Audio/AsioBridge.cpp
     Source/Audio/AudioEngine.cpp
     Source/Amplifier/AmplifierEngine.cpp
@@ -66,7 +67,7 @@ target_compile_definitions(MC_AMP_Core
 )
 
 if(WIN32)
-    target_link_libraries(MC_AMP_Core PUBLIC ole32 oleaut32 uuid winmm advapi32)
+    target_link_libraries(MC_AMP_Core PUBLIC ole32 oleaut32 uuid winmm advapi32 winhttp)
     if(MSVC)
         target_compile_options(MC_AMP_Core PRIVATE /W4 /utf-8)
     elseif(MINGW)

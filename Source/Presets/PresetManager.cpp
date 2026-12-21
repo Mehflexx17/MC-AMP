@@ -290,12 +290,29 @@ void PresetManager::createFactoryPresetsIfEmpty()
     };
 
     writeFactory("Clean Studio",       "Clean",        AmpModel::Clean,       3.0f, 5.2f, 4.8f, 6.0f, 5.5f, 7.0f, BuiltinCabinet::Cab2x12Studio,  { EffectType::Compressor, EffectType::Chorus, EffectType::Reverb });
+    writeFactory("Clean Jazz Warm",    "Clean",        AmpModel::Clean,       2.2f, 6.4f, 5.8f, 3.8f, 4.0f, 7.2f, BuiltinCabinet::Cab1x12Vintage, { EffectType::Compressor, EffectType::Reverb });
+    writeFactory("Crystal Chorus",     "Clean",        AmpModel::Clean,       2.8f, 4.8f, 4.4f, 7.0f, 6.5f, 7.0f, BuiltinCabinet::Cab2x12Studio,  { EffectType::Chorus, EffectType::Delay, EffectType::Reverb });
+    writeFactory("Funky Strat",        "Clean",        AmpModel::Clean,       3.6f, 5.0f, 5.5f, 6.8f, 6.2f, 7.4f, BuiltinCabinet::Cab1x12Vintage, { EffectType::Compressor, EffectType::Phaser });
+
     writeFactory("Warm Blues",         "Blues",        AmpModel::Crunch,      4.8f, 5.8f, 6.2f, 5.4f, 5.0f, 6.8f, BuiltinCabinet::Cab1x12Vintage, { EffectType::Overdrive, EffectType::Reverb });
+    writeFactory("Texas Crunch",       "Blues",        AmpModel::Crunch,      5.6f, 5.4f, 6.8f, 6.0f, 5.6f, 7.2f, BuiltinCabinet::Cab2x12Studio,  { EffectType::Overdrive, EffectType::Tremolo, EffectType::Reverb });
+    writeFactory("Blues Lead",         "Blues",        AmpModel::Crunch,      6.5f, 5.6f, 7.0f, 5.8f, 5.5f, 7.0f, BuiltinCabinet::Cab2x12Studio,  { EffectType::Compressor, EffectType::Overdrive, EffectType::Delay });
+
     writeFactory("Vintage Classic",    "Classic Rock", AmpModel::ClassicRock, 6.2f, 5.5f, 6.5f, 6.2f, 5.8f, 7.0f, BuiltinCabinet::Cab4x12Classic, { EffectType::Overdrive, EffectType::Delay });
+    writeFactory("70s Classic Crunch", "Classic Rock", AmpModel::ClassicRock, 5.8f, 5.8f, 6.8f, 6.0f, 5.4f, 7.2f, BuiltinCabinet::Cab4x12Classic, { EffectType::Phaser, EffectType::Reverb });
+    writeFactory("British 80s",        "Classic Rock", AmpModel::ClassicRock, 7.4f, 5.2f, 6.4f, 6.8f, 6.4f, 7.0f, BuiltinCabinet::Cab4x12Classic, { EffectType::NoiseGate, EffectType::Chorus, EffectType::Delay });
+
     writeFactory("Arena Hard Rock",    "Hard Rock",    AmpModel::HighGain,    6.8f, 6.0f, 5.8f, 6.5f, 6.2f, 6.8f, BuiltinCabinet::Cab4x12Classic, { EffectType::NoiseGate, EffectType::Delay, EffectType::Reverb });
+    writeFactory("Hard Rock Rhythm",   "Hard Rock",    AmpModel::HighGain,    7.4f, 6.2f, 5.6f, 6.4f, 6.0f, 6.8f, BuiltinCabinet::Cab4x12Modern,  { EffectType::NoiseGate, EffectType::Equalizer });
+
     writeFactory("Tight Heavy Metal",  "Heavy Metal",  AmpModel::HighGain,    8.2f, 6.4f, 4.5f, 7.0f, 6.8f, 6.5f, BuiltinCabinet::Cab4x12Modern,  { EffectType::NoiseGate, EffectType::Overdrive });
+    writeFactory("Thrash Riff",        "Heavy Metal",  AmpModel::HighGain,    8.6f, 6.0f, 3.8f, 7.5f, 7.0f, 6.6f, BuiltinCabinet::Cab4x12Modern,  { EffectType::NoiseGate, EffectType::Distortion });
+
     writeFactory("Modern Djent Metal", "Modern Metal", AmpModel::ModernMetal, 8.8f, 5.8f, 4.0f, 7.4f, 7.2f, 6.6f, BuiltinCabinet::Cab4x12Modern,  { EffectType::NoiseGate, EffectType::Equalizer });
+    writeFactory("Drop-A Chug",        "Modern Metal", AmpModel::ModernMetal, 9.2f, 5.5f, 4.6f, 7.8f, 7.4f, 6.5f, BuiltinCabinet::Cab4x12Modern,  { EffectType::NoiseGate, EffectType::Overdrive, EffectType::ParametricEQ });
+
     writeFactory("Shimmering Ambient", "Ambient",      AmpModel::Clean,       2.5f, 4.8f, 4.5f, 6.4f, 6.0f, 7.2f, BuiltinCabinet::Cab2x12Studio,  { EffectType::Chorus, EffectType::Delay, EffectType::Reverb });
+    writeFactory("Post-Rock Swell",    "Ambient",      AmpModel::Crunch,      3.8f, 5.2f, 5.0f, 6.2f, 5.8f, 7.0f, BuiltinCabinet::Cab2x12Studio,  { EffectType::Flanger, EffectType::Delay, EffectType::Reverb });
 
     // Load Clean Studio as initial active preset
     juce::String err;

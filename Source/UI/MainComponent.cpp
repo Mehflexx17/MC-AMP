@@ -40,7 +40,7 @@ MainComponent::MainComponent()
     }
 
     views[0] = std::make_unique<HomeView>(audioEngine, midiController, presetManager, [this](int idx) { selectSection(idx); });
-    views[1] = std::make_unique<AmplifierView>(audioEngine);
+    views[1] = std::make_unique<AmplifierView>(audioEngine, presetManager);
     views[2] = std::make_unique<EffectsView>(audioEngine);
     views[3] = std::make_unique<MidiView>(midiController);
     views[4] = std::make_unique<PresetsView>(presetManager, syncAllViews);

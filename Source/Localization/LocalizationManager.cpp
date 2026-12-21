@@ -244,6 +244,19 @@ void LocalizationManager::initializeDictionaries()
     add("settings.about", "MC AMP Hakkında", "About MC AMP");
     add("settings.about_desc", "MC AMP, C++20 ve JUCE ile geliştirilmiş ücretsiz, açık kaynaklı (GPL-3.0) bir Windows gitar amfisi ve efekt işlemcisidir.", "MC AMP is a free, open-source (GPL-3.0) Windows guitar amplifier and effects processor built with C++20 and JUCE.");
 
+    // Studio Rig & Updates
+    add("studio.pedals_rack", "Pedallar & Efektler", "Pedals & Effects");
+    add("studio.cabinets_rack", "Kabinler & IR", "Cabinets & IR");
+    add("studio.quick_presets", "Hızlı Presetler", "Quick Presets");
+    add("studio.signal_flow", "Sinyal Zinciri", "Signal Chain");
+    add("studio.add_pedal", "+ Ekle", "+ Add");
+    add("settings.check_updates", "Güncellemeleri Denetle (GitHub)", "Check for Updates (GitHub)");
+    add("settings.checking_updates", "GitHub kontrol ediliyor...", "Checking GitHub...");
+    add("settings.up_to_date", "Uygulama güncel (v{0}).", "Up to date (v{0}).");
+    add("settings.update_available", "Yeni sürüm mevcut: {0}", "New version available: {0}");
+    add("settings.update_error", "Güncelleme kontrolü başarısız: {0}", "Update check failed: {0}");
+    add("settings.open_release", "İndirme Sayfasını Aç", "Open Download Page");
+
     // Errors & Notifications
     add("err.audio_init", "Ses cihazı başlatılamadı: {0}", "Failed to initialize audio device: {0}");
     add("err.device_lost", "Ses cihazı bağlantısı kesildi. Yeniden bağlanmayı deneyin.", "Audio device disconnected. Please try reconnecting.");

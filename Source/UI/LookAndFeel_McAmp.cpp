@@ -151,29 +151,20 @@ void LookAndFeel_McAmp::drawComboBox(juce::Graphics& g, int width, int height, b
 
 void LookAndFeel_McAmp::drawMcAmpLogo(juce::Graphics& g, juce::Rectangle<float> bounds)
 {
-    // Original geometric waveform + guitar pick emblem
-    auto iconArea = bounds.removeFromLeft(bounds.getHeight()).reduced(4.0f);
-    g.setColour(Theme::accentOrange);
-    g.fillRoundedRectangle(iconArea, 7.0f);
+    // White badge with bold black "MCA" lettering
+    auto badge = bounds.removeFromLeft(56.0f).reduced(2.0f, 5.0f);
+    g.setColour(juce::Colours::white);
+    g.fillRoundedRectangle(badge, 6.0f);
+    g.setColour(Theme::borderStrong);
+    g.drawRoundedRectangle(badge, 6.0f, 1.0f);
 
-    juce::Path wave;
-    auto w = iconArea.getWidth();
-    auto h = iconArea.getHeight();
-    auto x0 = iconArea.getX();
-    auto cy = iconArea.getCentreY();
-    wave.startNewSubPath(x0 + w * 0.14f, cy);
-    wave.lineTo(x0 + w * 0.30f, cy - h * 0.24f);
-    wave.lineTo(x0 + w * 0.45f, cy + h * 0.28f);
-    wave.lineTo(x0 + w * 0.62f, cy - h * 0.30f);
-    wave.lineTo(x0 + w * 0.76f, cy + h * 0.16f);
-    wave.lineTo(x0 + w * 0.88f, cy);
-
-    g.setColour(Theme::bgDarkest);
-    g.strokePath(wave, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour(juce::Colours::black);
+    g.setFont(juce::FontOptions(17.5f, juce::Font::bold));
+    g.drawText("MCA", badge, juce::Justification::centred, false);
 
     bounds.removeFromLeft(8.0f);
     g.setColour(Theme::textPrimary);
-    g.setFont(juce::FontOptions(19.0f, juce::Font::bold));
+    g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
     g.drawText("MC AMP", bounds, juce::Justification::centredLeft, false);
 }
 

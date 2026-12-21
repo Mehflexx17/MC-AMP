@@ -1,6 +1,7 @@
 #include "SettingsView.h"
 #include "LookAndFeel_McAmp.h"
 #include "Settings/AppSettings.h"
+#include "Settings/UpdateChecker.h"
 
 namespace mcamp
 {
@@ -129,6 +130,44 @@ SettingsView::SettingsView(AudioEngine& audioEngineIn)
     aboutDescLabel.setJustificationType(juce::Justification::topLeft);
     addAndMakeVisible(aboutDescLabel);
 
+    checkUpdatesButton.onClick = [this]
+    {
+        updateStatusLabel.setText(tr("settings.checking_updates"), juce::dontSendNotification);
+        openReleaseButton.setVisible(false);
+        UpdateChecker::checkForUpdatesAsync([this](const UpdateCheckResult& res)
+        {
+            if (!res.success)
+            {
+                updateStatusLabel.setColour(juce::Label::textColourId, Theme::meterRed);
+                updateStatusLabel.setText(tr("settings.update_error", res.errorMessage), juce::dontSendNotification);
+            }
+            else if (res.updateAvailable)
+            {
+                latestReleaseUrl = res.downloadUrl;
+                updateStatusLabel.setColour(juce::Label::textColourId, Theme::accentOrange);
+                updateStatusLabel.setText(tr("settings.update_available", res.latestVersion), juce::dontSendNotification);
+                openReleaseButton.setVisible(true);
+            }
+            else
+            {
+                updateStatusLabel.setColour(juce::Label::textColourId, Theme::meterGreen);
+                updateStatusLabel.setText(tr("settings.up_to_date", MC_AMP_VERSION_STR), juce::dontSendNotification);
+            }
+        });
+    };
+    addAndMakeVisible(checkUpdatesButton);
+
+    openReleaseButton.onClick = [this]
+    {
+        if (latestReleaseUrl.isNotEmpty())
+            juce::URL(latestReleaseUrl).launchInDefaultBrowser();
+    };
+    addChildComponent(openReleaseButton);
+
+    updateStatusLabel.setFont(juce::FontOptions(12.5f));
+    updateStatusLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
+    addAndMakeVisible(updateStatusLabel);
+
     updateTexts();
     refreshAudioControls();
 }
@@ -172,6 +211,8 @@ void SettingsView::updateTexts()
     presetDirBrowseButton.setButtonText(tr("common.browse"));
     aboutHeaderLabel.setText(tr("settings.about"), juce::dontSendNotification);
     aboutDescLabel.setText(tr("settings.about_desc"), juce::dontSendNotification);
+    checkUpdatesButton.setButtonText(tr("settings.check_updates"));
+    openReleaseButton.setButtonText(tr("settings.open_release"));
     audioErrorLabel.setText(audioEngine.getLastError(), juce::dontSendNotification);
     repaint();
 }
@@ -366,7 +407,14 @@ void SettingsView::resized()
     rightCol.removeFromTop(24);
     aboutHeaderLabel.setBounds(rightCol.removeFromTop(24));
     rightCol.removeFromTop(6);
-    aboutDescLabel.setBounds(rightCol.removeFromTop(80));
+    aboutDescLabel.setBounds(rightCol.removeFromTop(64));
+    rightCol.removeFromTop(8);
+    auto updRow = rightCol.removeFromTop(32);
+    checkUpdatesButton.setBounds(updRow.removeFromLeft(230));
+    updRow.removeFromLeft(10);
+    openReleaseButton.setBounds(updRow.removeFromLeft(180));
+    rightCol.removeFromTop(6);
+    updateStatusLabel.setBounds(rightCol.removeFromTop(24));
 }
 
 } // namespace mcamp

@@ -52,6 +52,10 @@ private:
     juce::TextButton presetDirBrowseButton;
     juce::Label aboutHeaderLabel;
     juce::Label aboutDescLabel;
+    juce::TextButton checkUpdatesButton;
+    juce::TextButton openReleaseButton;
+    juce::Label updateStatusLabel;
+    juce::String latestReleaseUrl;
 
     std::unique_ptr<juce::FileChooser> folderChooser;
     bool updatingAudioUi = false;

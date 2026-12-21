@@ -51,7 +51,7 @@ public:
         pm.createFactoryPresetsIfEmpty();
 
         auto all = pm.getAllPresets();
-        expectEquals(static_cast<int>(all.size()), 7);
+        expectEquals(static_cast<int>(all.size()), 18);
 
         auto metalSearch = pm.getFilteredPresets("Metal", "", false);
         expect(metalSearch.size() >= 2);
@@ -65,7 +65,7 @@ public:
         expectEquals(favs[0].name, juce::String("My Test Tone"));
 
         expect(pm.duplicatePreset(favs[0].file));
-        expectEquals(static_cast<int>(pm.getAllPresets().size()), 9);
+        expectEquals(static_cast<int>(pm.getAllPresets().size()), 20);
 
         // Corrupt file handling
         auto badFile = tempDir.getChildFile("corrupt.mcamp.json");
