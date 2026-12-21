@@ -47,8 +47,9 @@ private:
 
     // Center Middle: Realistic Amp Head
     juce::Label modelLabel;
-    std::array<std::unique_ptr<juce::TextButton>, 5> modelButtons;
+    std::array<std::unique_ptr<juce::TextButton>, 8> modelButtons;
     juce::TextButton ampBypassButton;
+    juce::Label ampLiveReadoutLabel;
 
     struct KnobUnit
     {
@@ -65,7 +66,7 @@ private:
 
     // Right Sidebar: Cabinets & IR
     juce::Label cabTitleLabel;
-    std::array<std::unique_ptr<juce::TextButton>, 4> cabModelButtons;
+    std::array<std::unique_ptr<juce::TextButton>, 6> cabModelButtons;
     juce::TextButton loadIrButton;
     juce::TextButton cabBypassButton;
     juce::Label cabIrStatusLabel;

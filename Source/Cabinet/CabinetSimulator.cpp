@@ -65,11 +65,23 @@ juce::AudioBuffer<float> CabinetSimulator::synthesiseCabinetIr(BuiltinCabinet ca
             notch.setPeaking(sampleRate, 1850.0f, 2.5f, -3.5f);
             lpf.setLowPass(sampleRate, 4600.0f, 0.85f);
             break;
+        case BuiltinCabinet::Cab1x12Tweed:
+            hpf.setHighPass(sampleRate, 105.0f, 0.95f);
+            resonance.setPeaking(sampleRate, 185.0f, 2.0f, 4.0f);
+            notch.setPeaking(sampleRate, 2100.0f, 2.2f, -2.5f);
+            lpf.setLowPass(sampleRate, 4300.0f, 0.85f);
+            break;
         case BuiltinCabinet::Cab2x12Studio:
             hpf.setHighPass(sampleRate, 80.0f, 0.85f);
             resonance.setPeaking(sampleRate, 135.0f, 1.8f, 3.5f);
             notch.setPeaking(sampleRate, 2400.0f, 2.0f, -2.5f);
             lpf.setLowPass(sampleRate, 5200.0f, 0.8f);
+            break;
+        case BuiltinCabinet::Cab2x12Boutique:
+            hpf.setHighPass(sampleRate, 76.0f, 0.9f);
+            resonance.setPeaking(sampleRate, 145.0f, 2.0f, 4.2f);
+            notch.setPeaking(sampleRate, 1600.0f, 2.0f, -3.0f);
+            lpf.setLowPass(sampleRate, 5500.0f, 0.82f);
             break;
         case BuiltinCabinet::Cab4x12Classic:
             hpf.setHighPass(sampleRate, 72.0f, 1.0f);
@@ -190,7 +202,7 @@ void CabinetSimulator::fromJson(const juce::var& v)
         }
         else
         {
-            selectBuiltinCabinet(static_cast<BuiltinCabinet>(juce::jlimit(0, 3, cabIdx)));
+            selectBuiltinCabinet(static_cast<BuiltinCabinet>(juce::jlimit(0, 5, cabIdx)));
         }
     }
 }

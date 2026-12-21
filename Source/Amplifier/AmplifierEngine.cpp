@@ -59,11 +59,20 @@ void AmplifierEngine::updateFiltersIfNeeded() noexcept
         case AmpModel::Clean:
             hpfFreq = 55.0f; preMidFreq = 650.0f; preMidGain = -1.5f; lpfFreq = 9500.0f;
             break;
+        case AmpModel::TwinJazz:
+            hpfFreq = 50.0f; preMidFreq = 520.0f; preMidGain = -2.5f; lpfFreq = 8600.0f;
+            break;
         case AmpModel::Crunch:
             hpfFreq = 75.0f; preMidFreq = 900.0f; preMidGain = 2.5f; lpfFreq = 7800.0f;
             break;
+        case AmpModel::BluesTweed:
+            hpfFreq = 70.0f; preMidFreq = 780.0f; preMidGain = 3.2f; lpfFreq = 7400.0f;
+            break;
         case AmpModel::ClassicRock:
             hpfFreq = 85.0f; preMidFreq = 1050.0f; preMidGain = 4.5f; lpfFreq = 7000.0f;
+            break;
+        case AmpModel::British80s:
+            hpfFreq = 95.0f; preMidFreq = 1150.0f; preMidGain = 5.5f; lpfFreq = 6900.0f;
             break;
         case AmpModel::HighGain:
             hpfFreq = 110.0f; preMidFreq = 1200.0f; preMidGain = 6.0f; lpfFreq = 6500.0f;
@@ -108,16 +117,33 @@ void AmplifierEngine::process(float* left, float* right, int numSamples) noexcep
             stage2Drive = 0.9f;
             asymBias = 0.04f;
             break;
+        case AmpModel::TwinJazz:
+            preDrive = 0.7f + gNorm * 1.8f;
+            stage2Drive = 0.85f;
+            asymBias = 0.03f;
+            break;
         case AmpModel::Crunch:
             preDrive = 1.5f + gNorm * 6.5f;
             stage2Drive = 1.4f + gNorm * 1.5f;
             asymBias = 0.12f;
             twoStage = true;
             break;
+        case AmpModel::BluesTweed:
+            preDrive = 1.8f + gNorm * 7.5f;
+            stage2Drive = 1.5f + gNorm * 1.8f;
+            asymBias = 0.15f;
+            twoStage = true;
+            break;
         case AmpModel::ClassicRock:
             preDrive = 2.2f + gNorm * 10.5f;
             stage2Drive = 1.8f + gNorm * 2.6f;
             asymBias = 0.16f;
+            twoStage = true;
+            break;
+        case AmpModel::British80s:
+            preDrive = 2.8f + gNorm * 14.0f;
+            stage2Drive = 2.1f + gNorm * 3.4f;
+            asymBias = 0.18f;
             twoStage = true;
             break;
         case AmpModel::HighGain:
@@ -192,7 +218,7 @@ void AmplifierEngine::fromJson(const juce::var& v)
     if (auto* obj = v.getDynamicObject())
     {
         if (obj->hasProperty("model"))
-            setModel(static_cast<AmpModel>(juce::jlimit(0, 4, static_cast<int>(obj->getProperty("model")))));
+            setModel(static_cast<AmpModel>(juce::jlimit(0, 7, static_cast<int>(obj->getProperty("model")))));
         if (obj->hasProperty("bypassed"))
             setBypassed(static_cast<bool>(obj->getProperty("bypassed")));
         if (obj->hasProperty("gain"))     setGain(static_cast<float>(obj->getProperty("gain")));

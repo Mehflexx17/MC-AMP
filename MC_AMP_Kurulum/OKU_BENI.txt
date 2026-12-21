@@ -1,0 +1,16 @@
+MC AMP v1.2.0 — Windows x64 Kurulum ve Kullanım Paketi
+======================================================
+
+1. KURULUM (ÖNERİLEN):
+   - "MC AMP Kur.bat" dosyasına çift tıklayın.
+   - Uygulamayı %LOCALAPPDATA%\MC AMP klasörüne kurar ve Masaüstü / Başlat Menüsü kısayollarını oluşturur.
+
+2. KURULUMSUZ TAŞINABİLİR KULLANIM:
+   - Doğrudan "MC AMP.exe" veya "Baslat.bat" dosyasına çift tıklayarak çalıştırabilirsiniz.
+
+3. SES KARTI VE ASIO4ALL:
+   - Düşük gecikme için Ayarlar > Ses Donanımı bölümünden ASIO (ör. ASIO4ALL v2) veya WASAPI seçin.
+
+4. PROJE VE GÜNCELLEMELER:
+   - GitHub: https://github.com/Mehflexx17/MC-AMP
+   - Lisans: GNU General Public License v3.0 (GPL-3.0)

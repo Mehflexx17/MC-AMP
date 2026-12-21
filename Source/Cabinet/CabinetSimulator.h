@@ -11,7 +11,9 @@ namespace mcamp
 enum class BuiltinCabinet
 {
     Cab1x12Vintage = 0,
+    Cab1x12Tweed,
     Cab2x12Studio,
+    Cab2x12Boutique,
     Cab4x12Classic,
     Cab4x12Modern,
     CustomIR

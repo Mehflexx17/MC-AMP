@@ -144,8 +144,11 @@ void LocalizationManager::initializeDictionaries()
     add("amp.title", "Amfi ve Kabin Simülasyonu", "Amplifier & Cabinet Simulation");
     add("amp.model", "Amfi Modeli", "Amp Model");
     add("amp.model.clean", "Clean", "Clean");
+    add("amp.model.twin_jazz", "Twin Jazz", "Twin Jazz");
     add("amp.model.crunch", "Crunch", "Crunch");
+    add("amp.model.blues_tweed", "Blues Tweed", "Blues Tweed");
     add("amp.model.classic_rock", "Classic Rock", "Classic Rock");
+    add("amp.model.british_80s", "British 80s", "British 80s");
     add("amp.model.high_gain", "High Gain", "High Gain");
     add("amp.model.modern_metal", "Modern Metal", "Modern Metal");
     add("amp.gain", "Gain", "Gain");
@@ -159,7 +162,9 @@ void LocalizationManager::initializeDictionaries()
     add("cab.load_ir", "IR Dosyası Yükle (.wav)", "Load IR File (.wav)");
     add("cab.level", "Kabin Seviyesi", "Cabinet Level");
     add("cab.builtin_1x12", "1x12 Açık Arka (Vintage)", "1x12 Open Back (Vintage)");
+    add("cab.builtin_1x12_tweed", "1x12 Tweed Blues", "1x12 Tweed Blues");
     add("cab.builtin_2x12", "2x12 Stüdyo (Dengeli)", "2x12 Studio (Balanced)");
+    add("cab.builtin_2x12_boutique", "2x12 Boutique", "2x12 Boutique");
     add("cab.builtin_4x12_classic", "4x12 Klasik Rock", "4x12 Classic Rock");
     add("cab.builtin_4x12_modern", "4x12 Modern Metal", "4x12 Modern Metal");
     add("cab.custom_ir", "Özel IR: {0}", "Custom IR: {0}");

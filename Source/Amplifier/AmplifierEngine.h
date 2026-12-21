@@ -12,8 +12,11 @@ namespace mcamp
 enum class AmpModel
 {
     Clean = 0,
+    TwinJazz,
     Crunch,
+    BluesTweed,
     ClassicRock,
+    British80s,
     HighGain,
     ModernMetal
 };

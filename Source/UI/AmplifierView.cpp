@@ -40,7 +40,7 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     modelLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(modelLabel);
 
-    for (int m = 0; m < 5; ++m)
+    for (int m = 0; m < 8; ++m)
     {
         modelButtons[static_cast<size_t>(m)] = std::make_unique<juce::TextButton>();
         auto* btn = modelButtons[static_cast<size_t>(m)].get();
@@ -51,6 +51,11 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
         };
         addAndMakeVisible(*btn);
     }
+
+    ampLiveReadoutLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+    ampLiveReadoutLabel.setColour(juce::Label::textColourId, Theme::accentOrange);
+    ampLiveReadoutLabel.setJustificationType(juce::Justification::centredRight);
+    addAndMakeVisible(ampLiveReadoutLabel);
 
     ampBypassButton.setClickingTogglesState(true);
     ampBypassButton.onClick = [this]
@@ -86,6 +91,8 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
                 case 5: amp.setMaster(val); break;
                 default: break;
             }
+            ampLiveReadoutLabel.setText(ampKnobs[static_cast<size_t>(i)].label.getText() + ": " + juce::String(val, 1),
+                                        juce::dontSendNotification);
         };
         addAndMakeVisible(k.slider);
     }
@@ -101,7 +108,7 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     addChildComponent(emptyPedalboardLabel);
 
     // Right Sidebar: Cabinets
-    for (int c = 0; c < 4; ++c)
+    for (int c = 0; c < 6; ++c)
     {
         cabModelButtons[static_cast<size_t>(c)] = std::make_unique<juce::TextButton>();
         auto* btn = cabModelButtons[static_cast<size_t>(c)].get();
@@ -188,10 +195,13 @@ void AmplifierView::updateTexts()
 
     modelLabel.setText(tr("amp.model"), juce::dontSendNotification);
     modelButtons[0]->setButtonText(tr("amp.model.clean"));
-    modelButtons[1]->setButtonText(tr("amp.model.crunch"));
-    modelButtons[2]->setButtonText(tr("amp.model.classic_rock"));
-    modelButtons[3]->setButtonText(tr("amp.model.high_gain"));
-    modelButtons[4]->setButtonText(tr("amp.model.modern_metal"));
+    modelButtons[1]->setButtonText(tr("amp.model.twin_jazz"));
+    modelButtons[2]->setButtonText(tr("amp.model.crunch"));
+    modelButtons[3]->setButtonText(tr("amp.model.blues_tweed"));
+    modelButtons[4]->setButtonText(tr("amp.model.classic_rock"));
+    modelButtons[5]->setButtonText(tr("amp.model.british_80s"));
+    modelButtons[6]->setButtonText(tr("amp.model.high_gain"));
+    modelButtons[7]->setButtonText(tr("amp.model.modern_metal"));
     ampBypassButton.setButtonText(tr("common.bypass"));
 
     ampKnobs[0].label.setText(tr("amp.gain"), juce::dontSendNotification);
@@ -203,9 +213,11 @@ void AmplifierView::updateTexts()
 
     cabTitleLabel.setText(tr("studio.cabinets_rack"), juce::dontSendNotification);
     cabModelButtons[0]->setButtonText(tr("cab.builtin_1x12"));
-    cabModelButtons[1]->setButtonText(tr("cab.builtin_2x12"));
-    cabModelButtons[2]->setButtonText(tr("cab.builtin_4x12_classic"));
-    cabModelButtons[3]->setButtonText(tr("cab.builtin_4x12_modern"));
+    cabModelButtons[1]->setButtonText(tr("cab.builtin_1x12_tweed"));
+    cabModelButtons[2]->setButtonText(tr("cab.builtin_2x12"));
+    cabModelButtons[3]->setButtonText(tr("cab.builtin_2x12_boutique"));
+    cabModelButtons[4]->setButtonText(tr("cab.builtin_4x12_classic"));
+    cabModelButtons[5]->setButtonText(tr("cab.builtin_4x12_modern"));
     cabBypassButton.setButtonText(tr("common.bypass"));
     loadIrButton.setButtonText(tr("cab.load_ir"));
     cabLevelKnob.label.setText(tr("cab.level"), juce::dontSendNotification);
@@ -357,7 +369,7 @@ void AmplifierView::refreshFromEngine()
     updatingUi = true;
     const auto& amp = audioEngine.getAmplifier();
     const int mIdx = static_cast<int>(amp.getModel());
-    for (int m = 0; m < 5; ++m)
+    for (int m = 0; m < 8; ++m)
         modelButtons[static_cast<size_t>(m)]->setToggleState(m == mIdx, juce::dontSendNotification);
 
     ampBypassButton.setToggleState(amp.isBypassed(), juce::dontSendNotification);
@@ -370,7 +382,7 @@ void AmplifierView::refreshFromEngine()
 
     const auto& cab = audioEngine.getCabinet();
     const int cIdx = static_cast<int>(cab.getSelectedCabinet());
-    for (int c = 0; c < 4; ++c)
+    for (int c = 0; c < 6; ++c)
         cabModelButtons[static_cast<size_t>(c)]->setToggleState(c == cIdx, juce::dontSendNotification);
 
     cabBypassButton.setToggleState(cab.isBypassed(), juce::dontSendNotification);
@@ -423,12 +435,12 @@ void AmplifierView::paint(juce::Graphics& g)
     };
 
     const auto cabType = audioEngine.getCabinet().getSelectedCabinet();
-    if (cabType == BuiltinCabinet::Cab1x12Vintage)
+    if (cabType == BuiltinCabinet::Cab1x12Vintage || cabType == BuiltinCabinet::Cab1x12Tweed)
     {
         const float sz = juce::jmin(cabArt.getWidth(), cabArt.getHeight()) * 0.72f;
         drawSpeaker(juce::Rectangle<float>(cabArt.getCentreX() - sz * 0.5f, cabArt.getCentreY() - sz * 0.5f, sz, sz));
     }
-    else if (cabType == BuiltinCabinet::Cab2x12Studio)
+    else if (cabType == BuiltinCabinet::Cab2x12Studio || cabType == BuiltinCabinet::Cab2x12Boutique)
     {
         const float sz = cabArt.getHeight() * 0.62f;
         drawSpeaker(juce::Rectangle<float>(cabArt.getCentreX() - sz - 4.0f, cabArt.getCentreY() - sz * 0.5f, sz, sz));
@@ -527,27 +539,28 @@ void AmplifierView::resized()
 
     // Right Sidebar
     auto rightRack = area.removeFromRight(235).reduced(12);
-    cabTitleLabel.setBounds(rightRack.removeFromTop(22));
-    rightRack.removeFromTop(6);
+    cabTitleLabel.setBounds(rightRack.removeFromTop(20));
+    rightRack.removeFromTop(4);
     for (auto& cb : cabModelButtons)
     {
-        cb->setBounds(rightRack.removeFromTop(28));
-        rightRack.removeFromTop(5);
+        cb->setBounds(rightRack.removeFromTop(24));
+        rightRack.removeFromTop(3);
     }
     rightRack.removeFromTop(2);
-    loadIrButton.setBounds(rightRack.removeFromTop(28));
+    loadIrButton.setBounds(rightRack.removeFromTop(25));
     rightRack.removeFromTop(2);
-    cabIrStatusLabel.setBounds(rightRack.removeFromTop(18));
+    cabIrStatusLabel.setBounds(rightRack.removeFromTop(16));
+    rightRack.removeFromTop(2);
+    cabBypassButton.setBounds(rightRack.removeFromTop(24));
     rightRack.removeFromTop(4);
-    cabBypassButton.setBounds(rightRack.removeFromTop(26));
-    rightRack.removeFromTop(6);
-    cabLevelKnob.label.setBounds(rightRack.removeFromTop(18));
-    cabLevelKnob.slider.setBounds(rightRack.removeFromTop(105));
+    cabLevelKnob.label.setBounds(rightRack.removeFromTop(16));
+    cabLevelKnob.slider.setBounds(rightRack.removeFromTop(92));
 
     area.removeFromRight(10);
 
     // Center Top: Chain Strip
     auto chainStrip = area.removeFromTop(58).reduced(10, 5);
+    ampLiveReadoutLabel.setBounds(chainStrip.removeFromRight(150).removeFromTop(18));
     chainHeaderLabel.setBounds(chainStrip.removeFromTop(15));
     chainStrip.removeFromTop(3);
     for (auto& nb : chainNodeButtons)
@@ -556,21 +569,32 @@ void AmplifierView::resized()
         chainStrip.removeFromLeft(5);
     }
 
-    // Center Middle: Amp Head
+    // Center Middle: Amp Head (8 models in 2 compact rows on grille)
     area.removeFromTop(8);
-    auto ampHead = area.removeFromTop(245).reduced(16, 12);
-    auto ampTop = ampHead.removeFromTop(28);
-    modelLabel.setBounds(ampTop.removeFromLeft(86));
-    ampBypassButton.setBounds(ampTop.removeFromRight(86));
-    ampTop.removeFromRight(24); // room for jewel LED
-    const int mBtnW = (ampTop.getWidth() - 24) / 5;
-    for (int m = 0; m < 5; ++m)
+    auto ampHead = area.removeFromTop(245).reduced(16, 10);
+    auto ampRow1 = ampHead.removeFromTop(24);
+    modelLabel.setBounds(ampRow1.removeFromLeft(82));
+    ampBypassButton.setBounds(ampRow1.removeFromRight(84));
+    ampRow1.removeFromRight(24);
+    const int mW1 = (ampRow1.getWidth() - 18) / 4;
+    for (int m = 0; m < 4; ++m)
     {
-        modelButtons[static_cast<size_t>(m)]->setBounds(ampTop.removeFromLeft(mBtnW));
-        ampTop.removeFromLeft(6);
+        modelButtons[static_cast<size_t>(m)]->setBounds(ampRow1.removeFromLeft(mW1));
+        ampRow1.removeFromLeft(6);
     }
 
-    ampHead.removeFromTop(56); // grille space -> knobs sit on faceplate
+    ampHead.removeFromTop(4);
+    auto ampRow2 = ampHead.removeFromTop(24);
+    ampRow2.removeFromLeft(82);
+    ampRow2.removeFromRight(108);
+    const int mW2 = (ampRow2.getWidth() - 18) / 4;
+    for (int m = 4; m < 8; ++m)
+    {
+        modelButtons[static_cast<size_t>(m)]->setBounds(ampRow2.removeFromLeft(mW2));
+        ampRow2.removeFromLeft(6);
+    }
+
+    ampHead.removeFromTop(34); // grille -> faceplate knobs
     const int kW = (ampHead.getWidth() - 40) / 6;
     for (int i = 0; i < 6; ++i)
     {

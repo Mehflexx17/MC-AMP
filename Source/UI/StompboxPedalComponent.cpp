@@ -28,6 +28,18 @@ juce::Colour StompboxPedalComponent::getPedalColour(EffectType type)
     }
 }
 
+namespace
+{
+juce::String formatParamValue(const EffectParameter& p, double val)
+{
+    const int decimals = (p.step >= 1.0f) ? 0 : (p.step >= 0.1f ? 1 : 2);
+    juce::String txt(val, decimals);
+    if (p.unit.isNotEmpty())
+        txt += " " + p.unit;
+    return txt;
+}
+}
+
 StompboxPedalComponent::StompboxPedalComponent(EffectBase& effectIn,
                                                int indexIn,
                                                int totalCountIn,
@@ -52,20 +64,31 @@ StompboxPedalComponent::StompboxPedalComponent(EffectBase& effectIn,
         MiniKnob mk;
         mk.label = std::make_unique<juce::Label>();
         mk.label->setText(param.label, juce::dontSendNotification);
-        mk.label->setFont(juce::FontOptions(10.0f, juce::Font::bold));
-        mk.label->setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.9f));
+        mk.label->setFont(juce::FontOptions(9.5f, juce::Font::bold));
+        mk.label->setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.92f));
         mk.label->setJustificationType(juce::Justification::centred);
         addAndMakeVisible(*mk.label);
+
+        mk.valueLabel = std::make_unique<juce::Label>();
+        mk.valueLabel->setText(formatParamValue(param, param.get()), juce::dontSendNotification);
+        mk.valueLabel->setFont(juce::FontOptions(9.5f, juce::Font::bold));
+        mk.valueLabel->setColour(juce::Label::textColourId, Theme::accentOrange.brighter(0.3f));
+        mk.valueLabel->setColour(juce::Label::backgroundColourId, juce::Colours::black.withAlpha(0.45f));
+        mk.valueLabel->setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(*mk.valueLabel);
 
         mk.slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
         mk.slider->setRange(param.minVal, param.maxVal, param.step);
         mk.slider->setValue(param.get(), juce::dontSendNotification);
-        mk.slider->setTooltip(param.label + ": " + juce::String(param.get(), 2) + " " + param.unit);
-        mk.slider->onValueChange = [this, p, sld = mk.slider.get()]
+        mk.slider->setTooltip(param.label + ": " + formatParamValue(param, param.get()));
+        mk.slider->onValueChange = [this, p, sld = mk.slider.get(), vLbl = mk.valueLabel.get()]
         {
-            effect.setParameterValue(p, static_cast<float>(sld->getValue()));
+            const float val = static_cast<float>(sld->getValue());
+            effect.setParameterValue(p, val);
             const auto& prm = effect.getParameter(p);
-            sld->setTooltip(prm.label + ": " + juce::String(prm.get(), 2) + " " + prm.unit);
+            const auto txt = formatParamValue(prm, val);
+            vLbl->setText(txt, juce::dontSendNotification);
+            sld->setTooltip(prm.label + ": " + txt);
         };
         addAndMakeVisible(*mk.slider);
         knobs.push_back(std::move(mk));
@@ -100,19 +123,26 @@ void StompboxPedalComponent::mouseDown(const juce::MouseEvent&)
 void StompboxPedalComponent::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat().reduced(2.0f);
+
+    // Top 1/4" input/output jack plugs
+    g.setColour(juce::Colour(0xFF7D8590));
+    g.fillRoundedRectangle(bounds.getX() + 18.0f, 0.0f, 12.0f, 7.0f, 2.0f);
+    g.fillRoundedRectangle(bounds.getRight() - 30.0f, 0.0f, 12.0f, 7.0f, 2.0f);
+
+    bounds.removeFromTop(4.0f);
     const auto baseCol = getPedalColour(effect.getType());
 
     // Drop shadow
-    g.setColour(juce::Colours::black.withAlpha(0.45f));
+    g.setColour(juce::Colours::black.withAlpha(0.55f));
     g.fillRoundedRectangle(bounds.translated(2.0f, 3.0f), 10.0f);
 
     // Metallic stompbox body
-    juce::ColourGradient grad(baseCol.brighter(0.18f), bounds.getX(), bounds.getY(),
-                              baseCol.darker(0.35f), bounds.getX(), bounds.getBottom(), false);
+    juce::ColourGradient grad(baseCol.brighter(0.20f), bounds.getX(), bounds.getY(),
+                              baseCol.darker(0.38f), bounds.getX(), bounds.getBottom(), false);
     g.setGradientFill(grad);
     g.fillRoundedRectangle(bounds, 10.0f);
 
-    g.setColour(isSelected ? Theme::accentOrange : juce::Colours::white.withAlpha(0.25f));
+    g.setColour(isSelected ? Theme::accentOrange : juce::Colours::white.withAlpha(0.28f));
     g.drawRoundedRectangle(bounds, 10.0f, isSelected ? 2.2f : 1.0f);
 
     // Corner screws
@@ -127,7 +157,7 @@ void StompboxPedalComponent::paint(juce::Graphics& g)
 
     // Status LED
     const bool active = !effect.isBypassed();
-    auto ledRect = juce::Rectangle<float>(bounds.getCentreX() - 4.5f, bounds.getY() + 10.0f, 9.0f, 9.0f);
+    auto ledRect = juce::Rectangle<float>(bounds.getCentreX() - 4.5f, bounds.getY() + 9.0f, 9.0f, 9.0f);
     if (active)
     {
         g.setColour(Theme::meterRed.withAlpha(0.45f));
@@ -137,47 +167,48 @@ void StompboxPedalComponent::paint(juce::Graphics& g)
     g.fillEllipse(ledRect);
 
     // Pedal Name
-    auto titleRect = bounds.withTrimmedTop(22.0f).removeFromTop(20.0f).reduced(6.0f, 0.0f);
+    auto titleRect = bounds.withTrimmedTop(20.0f).removeFromTop(18.0f).reduced(6.0f, 0.0f);
     g.setColour(juce::Colours::white);
-    g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
     g.drawText(tr(effect.getNameKey()).toUpperCase(), titleRect, juce::Justification::centred, true);
 
     // Footswitch rubber pad area
-    auto padRect = bounds.withTrimmedTop(bounds.getHeight() - 56.0f).reduced(10.0f, 8.0f);
-    g.setColour(juce::Colours::black.withAlpha(0.35f));
+    auto padRect = bounds.withTrimmedTop(bounds.getHeight() - 48.0f).reduced(10.0f, 6.0f);
+    g.setColour(juce::Colours::black.withAlpha(0.38f));
     g.fillRoundedRectangle(padRect, 6.0f);
 }
 
 void StompboxPedalComponent::resized()
 {
     auto area = getLocalBounds().reduced(8);
+    area.removeFromTop(4); // jack clearance
 
-    // Top tiny reorder/remove buttons
-    auto topBar = area.removeFromTop(18);
+    auto topBar = area.removeFromTop(17);
     removeBtn.setBounds(topBar.removeFromRight(18));
     leftBtn.setBounds(topBar.removeFromLeft(18));
     topBar.removeFromLeft(2);
     rightBtn.setBounds(topBar.removeFromLeft(18));
 
-    area.removeFromTop(20); // space for LED + pedal title
+    area.removeFromTop(18); // LED + title
 
-    // Bottom footswitch
-    auto bottomArea = area.removeFromBottom(44);
-    footswitchBtn.setBounds(bottomArea.reduced(16, 8));
+    auto bottomArea = area.removeFromBottom(38);
+    footswitchBtn.setBounds(bottomArea.reduced(14, 6));
 
-    // Knobs grid (up to 4 knobs in 2x2 or 1xN)
     const int n = static_cast<int>(knobs.size());
     if (n == 0) return;
+
+    auto placeKnob = [](juce::Rectangle<int> cell, MiniKnob& mk)
+    {
+        mk.label->setBounds(cell.removeFromTop(12));
+        mk.valueLabel->setBounds(cell.removeFromBottom(13).reduced(4, 0));
+        mk.slider->setBounds(cell.reduced(1));
+    };
 
     if (n <= 2)
     {
         const int kw = area.getWidth() / n;
         for (int i = 0; i < n; ++i)
-        {
-            auto cell = area.removeFromLeft(kw);
-            knobs[static_cast<size_t>(i)].label->setBounds(cell.removeFromTop(14));
-            knobs[static_cast<size_t>(i)].slider->setBounds(cell.reduced(2));
-        }
+            placeKnob(area.removeFromLeft(kw), knobs[static_cast<size_t>(i)]);
     }
     else
     {
@@ -186,19 +217,11 @@ void StompboxPedalComponent::resized()
         auto r2 = area;
         const int kw1 = r1.getWidth() / 2;
         for (int i = 0; i < 2; ++i)
-        {
-            auto cell = r1.removeFromLeft(kw1);
-            knobs[static_cast<size_t>(i)].label->setBounds(cell.removeFromTop(13));
-            knobs[static_cast<size_t>(i)].slider->setBounds(cell.reduced(1));
-        }
+            placeKnob(r1.removeFromLeft(kw1), knobs[static_cast<size_t>(i)]);
         const int rem = n - 2;
         const int kw2 = r2.getWidth() / rem;
         for (int i = 2; i < n; ++i)
-        {
-            auto cell = r2.removeFromLeft(kw2);
-            knobs[static_cast<size_t>(i)].label->setBounds(cell.removeFromTop(13));
-            knobs[static_cast<size_t>(i)].slider->setBounds(cell.reduced(1));
-        }
+            placeKnob(r2.removeFromLeft(kw2), knobs[static_cast<size_t>(i)]);
     }
 }
 

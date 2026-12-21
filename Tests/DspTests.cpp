@@ -45,7 +45,7 @@ public:
         amp.setBass(-5.0f);
         expectWithinAbsoluteError(amp.getBass(), 0.0f, 0.001f);
 
-        for (int m = 0; m <= 4; ++m)
+        for (int m = 0; m <= 7; ++m)
         {
             amp.setModel(static_cast<AmpModel>(m));
             std::vector<float> l, r;
@@ -57,7 +57,7 @@ public:
         beginTest("Cabinet simulator processes built-in IRs and respects bypass");
         CabinetSimulator cab;
         cab.prepare(sr, n);
-        for (int c = 0; c <= 3; ++c)
+        for (int c = 0; c <= 5; ++c)
         {
             cab.selectBuiltinCabinet(static_cast<BuiltinCabinet>(c));
             std::vector<float> l, r;
