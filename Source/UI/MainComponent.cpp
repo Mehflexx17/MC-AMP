@@ -140,33 +140,47 @@ void MainComponent::paint(juce::Graphics& g)
 {
     g.fillAll(Theme::bgBase);
 
-    auto topBar = getLocalBounds().removeFromTop(42);
-    juce::ColourGradient topGrad(juce::Colour(0xFF1A1D23), 0.0f, 0.0f,
-                                 juce::Colour(0xFF0E1014), 0.0f, 42.0f, false);
+    // 3D Brushed Metallic Top Toolbar (44 px)
+    auto topBar = getLocalBounds().removeFromTop(44);
+    juce::ColourGradient topGrad(juce::Colour(0xFF282D36), 0.0f, 0.0f,
+                                 juce::Colour(0xFF101318), 0.0f, 44.0f, false);
     g.setGradientFill(topGrad);
     g.fillRect(topBar);
 
+    // Top specular highlight & bottom 3D shadow line
+    g.setColour(juce::Colours::white.withAlpha(0.10f));
+    g.drawHorizontalLine(0, 0.0f, static_cast<float>(getWidth()));
+    g.setColour(juce::Colours::black.withAlpha(0.8f));
+    g.drawHorizontalLine(43, 0.0f, static_cast<float>(getWidth()));
+
+    // Recessed 3D slot behind nav tabs
+    auto navSlot = juce::Rectangle<float>(152.0f, 5.0f, 392.0f, 34.0f);
+    g.setColour(juce::Colour(0xFF0A0C0F));
+    g.fillRoundedRectangle(navSlot, 6.0f);
     g.setColour(Theme::borderSubtle);
-    g.drawLine(0.0f, 42.0f, static_cast<float>(getWidth()), 42.0f, 1.0f);
+    g.drawRoundedRectangle(navSlot, 6.0f, 1.0f);
 
     auto logoBounds = topBar.reduced(10, 5).removeFromLeft(138).toFloat();
     LookAndFeel_McAmp::drawMcAmpLogo(g, logoBounds);
 
-    auto bottomBar = getLocalBounds().removeFromBottom(36);
-    g.setColour(juce::Colour(0xFF0B0D10));
+    // 3D Recessed Bottom Hardware Status Bar (38 px)
+    auto bottomBar = getLocalBounds().removeFromBottom(38);
+    juce::ColourGradient botGrad(juce::Colour(0xFF181C22), 0.0f, static_cast<float>(bottomBar.getY()),
+                                 juce::Colour(0xFF0B0D10), 0.0f, static_cast<float>(bottomBar.getBottom()), false);
+    g.setGradientFill(botGrad);
     g.fillRect(bottomBar);
-    g.setColour(Theme::borderSubtle);
-    g.drawLine(0.0f, static_cast<float>(bottomBar.getY()), static_cast<float>(getWidth()), static_cast<float>(bottomBar.getY()), 1.0f);
+    g.setColour(Theme::borderStrong);
+    g.drawHorizontalLine(bottomBar.getY(), 0.0f, static_cast<float>(getWidth()));
 }
 
 void MainComponent::resized()
 {
     auto bounds = getLocalBounds();
-    auto topBar = bounds.removeFromTop(42);
+    auto topBar = bounds.removeFromTop(44);
     topBar.removeFromLeft(156);
-    topBar.reduce(8, 7);
+    topBar.reduce(8, 8);
 
-    langQuickButton.setBounds(topBar.removeFromRight(68));
+    langQuickButton.setBounds(topBar.removeFromRight(72));
     topBar.removeFromRight(8);
 
     const int btnWidth = 92;
@@ -176,15 +190,15 @@ void MainComponent::resized()
         topBar.removeFromLeft(4);
     }
 
-    auto bottomBar = bounds.removeFromBottom(36).reduced(10, 3);
-    miniInMeter.setBounds(bottomBar.removeFromLeft(125));
+    auto bottomBar = bounds.removeFromBottom(38).reduced(10, 4);
+    miniInMeter.setBounds(bottomBar.removeFromLeft(128));
     bottomBar.removeFromLeft(8);
-    tunerQuickButton.setBounds(bottomBar.removeFromLeft(100));
+    tunerQuickButton.setBounds(bottomBar.removeFromLeft(104));
     bottomBar.removeFromLeft(8);
-    miniOutMeter.setBounds(bottomBar.removeFromRight(125));
+    miniOutMeter.setBounds(bottomBar.removeFromRight(128));
     bottomBar.removeFromRight(8);
-    versionLabel.setBounds(bottomBar.removeFromRight(85));
-    statusLabel.setBounds(bottomBar.removeFromLeft(55));
+    versionLabel.setBounds(bottomBar.removeFromRight(86));
+    statusLabel.setBounds(bottomBar.removeFromLeft(56));
     githubPromoButton.setBounds(bottomBar);
 
     for (auto& v : views)

@@ -18,20 +18,39 @@ public:
 
     void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
     {
-        auto b = getLocalBounds().toFloat().reduced(1.0f);
-        g.setColour(getToggleState() ? Theme::bgPanelRaised.brighter(0.12f)
-                                     : (isMouseOver ? Theme::bgPanelRaised : Theme::bgDarkest));
-        if (isButtonDown) g.setColour(Theme::bgPanel);
+        auto b = getLocalBounds().toFloat().reduced(2.0f);
+
+        // 3D cast shadow
+        if (!isButtonDown)
+        {
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.fillRoundedRectangle(b.translated(1.5f, 2.5f), 6.0f);
+        }
+        else
+        {
+            b = b.translated(0.0f, 1.0f);
+        }
+
+        // 3D Rack Card Gradient
+        auto topC = getToggleState() ? juce::Colour(0xFF2D333F) : (isMouseOver ? juce::Colour(0xFF242933) : juce::Colour(0xFF191D24));
+        auto botC = juce::Colour(0xFF0E1014);
+        juce::ColourGradient cardGrad(topC, b.getX(), b.getY(), botC, b.getX(), b.getBottom(), false);
+        g.setGradientFill(cardGrad);
         g.fillRoundedRectangle(b, 6.0f);
 
-        g.setColour(getToggleState() ? Theme::accentOrange : (isMouseOver ? Theme::borderStrong : Theme::borderSubtle));
-        g.drawRoundedRectangle(b, 6.0f, getToggleState() ? 1.6f : 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.12f));
+        g.drawLine(b.getX() + 5.0f, b.getY() + 1.0f, b.getRight() - 5.0f, b.getY() + 1.0f, 1.0f);
 
-        // Mini hardware icon area (top)
-        auto iconArea = b.removeFromTop(34.0f).reduced(14.0f, 5.0f);
+        g.setColour(getToggleState() ? Theme::accentOrange : (isMouseOver ? Theme::borderStrong : Theme::borderSubtle));
+        g.drawRoundedRectangle(b, 6.0f, getToggleState() ? 1.8f : 1.0f);
+
+        // 3D Mini hardware icon area (top)
+        auto iconArea = b.removeFromTop(34.0f).reduced(14.0f, 4.0f);
         if (kind == Kind::Amp)
         {
-            g.setColour(juce::Colour(0xFF1A1D24));
+            g.setColour(juce::Colours::black.withAlpha(0.5f));
+            g.fillRoundedRectangle(iconArea.translated(1.0f, 2.0f), 3.0f);
+            g.setColour(juce::Colour(0xFF181B21));
             g.fillRoundedRectangle(iconArea, 3.0f);
             g.setColour(accent);
             g.fillRect(iconArea.removeFromBottom(8.0f).reduced(2.0f, 1.0f));
@@ -41,17 +60,23 @@ public:
         else if (kind == Kind::Pedal)
         {
             auto ped = iconArea.withSizeKeepingCentre(20.0f, 26.0f);
-            g.setColour(accent);
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.fillRoundedRectangle(ped.translated(1.5f, 2.0f), 3.0f);
+            juce::ColourGradient pGrad(accent.brighter(0.25f), ped.getX(), ped.getY(),
+                                       accent.darker(0.35f), ped.getRight(), ped.getBottom(), false);
+            g.setGradientFill(pGrad);
             g.fillRoundedRectangle(ped, 3.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.8f));
+            g.setColour(juce::Colours::white.withAlpha(0.85f));
             g.fillEllipse(ped.getCentreX() - 2.0f, ped.getY() + 4.0f, 4.0f, 4.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.4f));
+            g.setColour(juce::Colours::black.withAlpha(0.45f));
             g.fillRoundedRectangle(ped.removeFromBottom(8.0f).reduced(3.0f, 2.0f), 1.5f);
         }
         else
         {
-            auto cab = iconArea.withSizeKeepingCentre(24.0f, 24.0f);
-            g.setColour(juce::Colour(0xFF1D2028));
+            auto cab = iconArea.withSizeKeepingCentre(25.0f, 25.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.fillRoundedRectangle(cab.translated(1.5f, 2.0f), 3.0f);
+            g.setColour(juce::Colour(0xFF1E222A));
             g.fillRoundedRectangle(cab, 3.0f);
             g.setColour(accent);
             g.drawEllipse(cab.reduced(4.0f), 1.5f);
