@@ -4,6 +4,7 @@
 #include "PresetsView.h"
 #include "SettingsView.h"
 #include "Settings/AppSettings.h"
+#include "Settings/UpdateChecker.h"
 
 namespace mcamp
 {
@@ -79,6 +80,12 @@ MainComponent::MainComponent()
     updateTexts();
     selectSection(0);
     startTimerHz(25);
+
+    // Check and apply updates silently in background on every launch
+    UpdateChecker::checkAndAutoUpdateInBackground([this](const juce::String& msg)
+    {
+        statusLabel.setText(msg, juce::dontSendNotification);
+    });
 }
 
 MainComponent::~MainComponent()

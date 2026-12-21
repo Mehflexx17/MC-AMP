@@ -12,6 +12,7 @@ struct UpdateCheckResult
     bool updateAvailable = false;
     juce::String latestVersion;
     juce::String downloadUrl;
+    juce::String assetZipUrl;
     juce::String errorMessage;
 };
 
@@ -19,6 +20,7 @@ class UpdateChecker
 {
 public:
     static void checkForUpdatesAsync(std::function<void(const UpdateCheckResult&)> callback);
+    static void checkAndAutoUpdateInBackground(std::function<void(const juce::String&)> onStatus);
     static bool isNewerVersion(const juce::String& latestTag, const juce::String& currentVersion);
 };
 
