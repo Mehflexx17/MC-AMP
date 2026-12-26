@@ -111,7 +111,7 @@ public:
         {
             auto& control = controls[i];
             control.slider.setSliderStyle(juce::Slider::RotaryVerticalDrag);
-            control.slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 56, 19);
+            control.slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 72, 21);
             control.slider.setDoubleClickReturnValue(true, state.getParameterRange(ids[i])
                 .convertFrom0to1(state.getParameter(ids[i])->getDefaultValue()));
             control.label.setText(names[i], juce::dontSendNotification);
@@ -132,8 +132,8 @@ public:
         startTimerHz(5);
         displayOrder = juce::roundToInt(orderParameter.convertFrom0to1(orderParameter.getValue()));
         setResizable(true, true);
-        setResizeLimits(760, 540, 1400, 920);
-        setSize(1000, 660);
+        setResizeLimits(800, 600, 1400, 920);
+        setSize(1060, 710);
         updateArt();
         showStage(0);
     }
@@ -168,13 +168,14 @@ public:
         toolbar.removeFromLeft(116);
         input.setBounds(toolbar.removeFromRight(105).reduced(0, 7));
         pedalsButton.setBounds(toolbar.removeFromRight(110).reduced(4, 6));
-        area.removeFromTop(16);
+        area.removeFromTop(22);
         auto chain = area.removeFromBottom(72);
         orderBounds = chain.withSizeKeepingCentre(420, 66);
         auto slots = orderBounds;
         for (const int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
             stageButtons[static_cast<size_t>(index)].setBounds(slots.removeFromLeft(140).reduced(6, 0));
         pedalEditor.setBounds(area);
+        auto controlsRow = area.removeFromBottom(116).reduced(12, 4);
         if (library.isVisible())
         {
             library.setBounds(area.removeFromRight(176));
@@ -188,7 +189,6 @@ public:
                 card.setBounds(0, (i % 12) * 76, 158, 73);
             }
         }
-        auto controlsRow = area.removeFromBottom(92);
         auto switchesRow = area.removeFromBottom(30);
         if (stage == 0)
         {
@@ -225,13 +225,14 @@ public:
             if (button.isVisible())
                 button.setBounds(switchesRow.removeFromRight(115));
         const int count = stage == 0 ? 8 : stage == 1 ? 3 : 7;
-        const int width = controlsRow.getWidth() / count;
+        const int width = juce::jmin(120, controlsRow.getWidth() / count);
+        controlsRow = controlsRow.withSizeKeepingCentre(width * count, controlsRow.getHeight());
         for (auto& control : controls)
         {
             if (!control.slider.isVisible())
                 continue;
             auto cell = controlsRow.removeFromLeft(width).reduced(2, 0);
-            control.label.setBounds(cell.removeFromTop(16));
+            control.label.setBounds(cell.removeFromTop(22));
             control.slider.setBounds(cell);
         }
     }

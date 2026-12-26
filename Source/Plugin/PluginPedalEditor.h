@@ -67,13 +67,20 @@ public:
             drawGearCable(g, rows[i].withTrimmedLeft(74).reduced(6, 0).toFloat());
         }
         if (selectedArt.isValid())
-            g.drawImage(selectedArt, artBounds.toFloat(), juce::RectanglePlacement::centred);
+        {
+            g.setColour(juce::Colour(0xff252421));
+            g.fillRoundedRectangle(artBounds.toFloat(), 10);
+            g.setColour(Theme::textPrimary);
+            g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
+            g.drawText(PluginPedalRack::name(selected), artBounds.withHeight(34), juce::Justification::centred);
+            g.drawImage(selectedArt, artBounds.withTrimmedTop(34).reduced(8).toFloat(), juce::RectanglePlacement::centred);
+        }
     }
 
     void resized() override
     {
         auto area = getLocalBounds().reduced(10, 6);
-        auto head = area.removeFromTop(30);
+        auto head = area.removeFromTop(42);
         browser.setBounds(head.removeFromLeft(158));
         browserCard->setBounds(head.removeFromLeft(85));
         add.setBounds(head.removeFromLeft(71).reduced(3, 0));
@@ -82,7 +89,7 @@ public:
         area.removeFromTop(6);
         for (size_t zone = 0; zone < rows.size(); ++zone)
         {
-            rows[zone] = area.removeFromTop(46);
+            rows[zone] = area.removeFromTop(50);
             area.removeFromTop(4);
             auto content = rows[zone].withTrimmedLeft(76).reduced(4, 1);
             const int count = static_cast<int>(order[zone].size());
@@ -90,11 +97,24 @@ public:
             for (const int type : order[zone])
                 nodes[static_cast<size_t>(type)]->setBounds(content.removeFromLeft(width).reduced(2, 0));
         }
-        artBounds = area.removeFromLeft(juce::jmin(210, area.getWidth() / 3));
-        const int width = knobs.empty() ? 0 : area.getWidth() / static_cast<int>(knobs.size());
+        area.removeFromTop(12);
+        artBounds = area.removeFromLeft(juce::jmin(280, area.getWidth() / 3)).reduced(4);
+        area.removeFromLeft(12);
+        if (knobs.empty())
+            return;
+        const int count = static_cast<int>(knobs.size());
+        const int columns = juce::jmax(1, juce::jmin(count, area.getWidth() / 105));
+        const int rowCount = (count + columns - 1) / columns;
+        const int cellWidth = juce::jmin(130, area.getWidth() / columns);
+        const int cellHeight = juce::jmin(126, area.getHeight() / rowCount);
+        const auto grid = area.withSizeKeepingCentre(columns * cellWidth, rowCount * cellHeight);
+        int index = 0;
         for (auto& knob : knobs)
         {
-            auto cell = area.removeFromLeft(width).reduced(2, 2);
+            auto cell = juce::Rectangle<int>(grid.getX() + (index % columns) * cellWidth,
+                                             grid.getY() + (index / columns) * cellHeight,
+                                             cellWidth, cellHeight).reduced(6, 2);
+            ++index;
             knob->title.setBounds(cell.removeFromTop(20));
             knob->slider.setBounds(cell);
         }
@@ -228,7 +248,7 @@ private:
                 knob->title.setText(parameter.label, juce::dontSendNotification);
                 knob->title.setJustificationType(juce::Justification::centred);
                 knob->slider.setSliderStyle(juce::Slider::RotaryVerticalDrag);
-                knob->slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 50, 18);
+                knob->slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 80, 20);
                 if (parameter.unit.isNotEmpty())
                     knob->slider.setTextValueSuffix(" " + parameter.unit);
                 addAndMakeVisible(knob->title);

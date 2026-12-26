@@ -181,7 +181,8 @@ target_include_directories(MC_AMP_FX SYSTEM PRIVATE
     "${mcamp_nam_SOURCE_DIR}/Dependencies/eigen"
     "${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
 target_compile_definitions(MC_AMP_FX PRIVATE NOMINMAX NAM_SAMPLE_FLOAT)
-target_sources(MC_AMP_FX_Standalone PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
+target_sources(MC_AMP_FX_Standalone PRIVATE Source/Plugin/StudioApplication.cpp $<TARGET_OBJECTS:MC_AMP_NAM>)
+target_compile_definitions(MC_AMP_FX_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 target_sources(MC_AMP_FX_VST3 PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
 target_compile_definitions(MC_AMP_FX PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0)
 
