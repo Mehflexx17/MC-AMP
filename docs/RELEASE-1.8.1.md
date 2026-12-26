@@ -7,6 +7,8 @@ Değişiklikler:
 - Standalone zincirindeki görünen pedallar sürüklenerek sıralanabilir. Tarayıcı ve zincir pedal kartları Blender önizlemelerini kullanır.
 - 18 ayrı Blender pedalı tarayıcıda, zincirde ve pedalboard'da kendi renderını gösterir. Düzenlenebilir sahneler Blender/Pedals klasöründedir.
 - Standalone üst menüsünde tuner ve giriş/çıkış metreleri yer alır.
+- Standalone kabin ekranında hoparlöre tıklayarak seçin, mikrofon konumunu seçilen hoparlöre göre sürükleyin.
+- Presetler > İçe Aktar, AmpliTube `.at4p` ve `.at5p` XML dosyalarından desteklenen ilk amfi ve mikrofon ayarlarını yaklaşık bir MC AMP presetine dönüştürür. Pedallar, paralel yollar ve gömülü IR aktarılmaz.
 - Dinamik Amfi seçeneği bias hareketi, ara kat filtresi ve sag ekler. Seçenek eski presetlerde kapalıdır.
 - Tek çıkışta sağ giriş de duyulabilir. Stereo kanallar tek çıkış için ortalanır.
 - VST3'ün yeni örnekleri girişte Toplam ile açılır. Kayıtlı projelerin seçimi korunur.

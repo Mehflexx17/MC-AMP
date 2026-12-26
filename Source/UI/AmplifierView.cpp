@@ -984,12 +984,20 @@ void AmplifierView::paint(juce::Graphics& g)
         g.setColour(Theme::borderStrong);
         g.drawRoundedRectangle(cabBox, 8.0f, 2.0f);
 
-        auto draw3dCone = [&g](juce::Rectangle<float> r)
+        const int selected = audioEngine.getCabinet().getMicSpeaker();
+        int speakerIndex = 0;
+        speakerBounds.fill({});
+        auto draw3dCone = [&g, this, selected, &speakerIndex](juce::Rectangle<float> r)
         {
-            g.setColour(juce::Colour(0xFF14161B));
+            speakerBounds[static_cast<size_t>(speakerIndex)] = r;
+            const bool active = speakerIndex++ == selected;
+            const auto center = r.getCentre();
+            juce::ColourGradient cone(juce::Colour(0xff282b2d), center.x, center.y,
+                                      juce::Colour(0xff090a0b), r.getRight(), r.getBottom(), true);
+            g.setGradientFill(cone);
             g.fillEllipse(r);
-            g.setColour(juce::Colour(0xFF2B303A));
-            g.drawEllipse(r.reduced(2.0f), 2.5f);
+            g.setColour(active ? Theme::accentOrange : juce::Colour(0xff41454a));
+            g.drawEllipse(r.reduced(2.0f), active ? 2.5f : 1.5f);
             g.setColour(juce::Colour(0xFF1C2027));
             g.fillEllipse(r.reduced(r.getWidth() * 0.14f));
             g.setColour(juce::Colour(0xFF0D0F12));
@@ -997,12 +1005,13 @@ void AmplifierView::paint(juce::Graphics& g)
         };
 
         const auto cabType = audioEngine.getCabinet().getSelectedCabinet();
-        if (cabType <= BuiltinCabinet::Cab1x12Alnico)
+        const int speakers = CabinetSimulator::speakerCount(cabType);
+        if (speakers == 1)
         {
             const float sz = juce::jmin(cabBox.getWidth(), cabBox.getHeight()) * 0.76f;
             draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() - sz * 0.5f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
         }
-        else if (cabType <= BuiltinCabinet::Cab2x12Jazz)
+        else if (speakers == 2)
         {
             const float sz = juce::jmin(cabBox.getHeight() * 0.65f, (cabBox.getWidth() - 16.0f) * 0.5f);
             draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() - sz - 4.0f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
@@ -1023,12 +1032,14 @@ void AmplifierView::paint(juce::Graphics& g)
         // Interactive 3D Microphone Capsule & Stand
         const float ax = audioEngine.getCabinet().getMicAxis();
         const float dt = audioEngine.getCabinet().getMicDistance();
-        const float micX = cabBox.getCentreX() + ax * (cabBox.getWidth() * 0.36f);
-        const float micY = cabBox.getCentreY() + dt * (cabBox.getHeight() * 0.34f);
+        const auto speaker = speakerBounds[static_cast<size_t>(selected)];
+        const auto anchor = speaker.getCentre();
+        const float micX = anchor.x + ax * speaker.getWidth() * 0.45f;
+        const float micY = anchor.y + dt * speaker.getHeight() * 0.45f;
 
         // Sound cone / laser grid
         g.setColour(Theme::accentOrange.withAlpha(0.28f));
-        g.drawLine(micX, micY, cabBox.getCentreX(), cabBox.getCentreY(), 1.5f);
+        g.drawLine(micX, micY, anchor.x, anchor.y, 1.5f);
 
         // Mic stand pole
         g.setColour(juce::Colour(0xFF7D8590));
@@ -1341,8 +1352,17 @@ void AmplifierView::itemDropped(const SourceDetails& details)
 
 void AmplifierView::mouseDown(const juce::MouseEvent& e)
 {
-    if (stageMode == StageMode::CabinetMixer && cab3dStageRect.contains(e.position))
-        handleMicStageDrag(e.position);
+    if (stageMode != StageMode::CabinetMixer || !cab3dStageRect.contains(e.position))
+        return;
+    for (size_t i = 0; i < speakerBounds.size(); ++i)
+    {
+        if (!speakerBounds[i].contains(e.position))
+            continue;
+        audioEngine.getCabinet().setMicSpeaker(static_cast<int>(i));
+        repaint();
+        return;
+    }
+    handleMicStageDrag(e.position);
 }
 
 void AmplifierView::mouseDrag(const juce::MouseEvent& e)
@@ -1353,9 +1373,11 @@ void AmplifierView::mouseDrag(const juce::MouseEvent& e)
 
 void AmplifierView::handleMicStageDrag(juce::Point<float> pos)
 {
-    auto cabBox = cab3dStageRect.reduced(28.0f, 22.0f);
-    const float ax = juce::jlimit(0.0f, 1.0f, (pos.x - cabBox.getCentreX()) / (cabBox.getWidth() * 0.36f));
-    const float dt = juce::jlimit(0.0f, 1.0f, (pos.y - cabBox.getCentreY()) / (cabBox.getHeight() * 0.34f));
+    const auto speaker = speakerBounds[static_cast<size_t>(audioEngine.getCabinet().getMicSpeaker())];
+    if (speaker.isEmpty())
+        return;
+    const float ax = juce::jlimit(0.0f, 1.0f, (pos.x - speaker.getCentreX()) / (speaker.getWidth() * 0.45f));
+    const float dt = juce::jlimit(0.0f, 1.0f, (pos.y - speaker.getCentreY()) / (speaker.getHeight() * 0.45f));
 
     audioEngine.getCabinet().setMicAxis(ax);
     audioEngine.getCabinet().setMicDistance(dt);

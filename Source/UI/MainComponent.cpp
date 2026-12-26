@@ -149,31 +149,16 @@ void MainComponent::paint(juce::Graphics& g)
     g.fillAll(Theme::bgBase);
 
     auto topBar = getLocalBounds().removeFromTop(toolbarHeight);
-    juce::ColourGradient topGrad(juce::Colour(0xFF282D36), 0.0f, 0.0f,
-                                 juce::Colour(0xFF101318), 0.0f, static_cast<float>(toolbarHeight), false);
-    g.setGradientFill(topGrad);
+    g.setColour(juce::Colour(0xff16191d));
     g.fillRect(topBar);
-
-    // Top specular highlight & bottom 3D shadow line
-    g.setColour(juce::Colours::white.withAlpha(0.10f));
-    g.drawHorizontalLine(0, 0.0f, static_cast<float>(getWidth()));
-    g.setColour(juce::Colours::black.withAlpha(0.8f));
-    g.drawHorizontalLine(toolbarHeight - 1, 0.0f, static_cast<float>(getWidth()));
-
-    // Recessed 3D slot behind nav tabs
-    const auto navSlot = navButtons.front().getBounds().getUnion(navButtons.back().getBounds()).expanded(4).toFloat();
-    g.setColour(juce::Colour(0xFF0A0C0F));
-    g.fillRoundedRectangle(navSlot, 6.0f);
     g.setColour(Theme::borderSubtle);
-    g.drawRoundedRectangle(navSlot, 6.0f, 1.0f);
-
-    auto logoBounds = topBar.reduced(10, 5).removeFromLeft(138).toFloat();
-    LookAndFeel_McAmp::drawMcAmpLogo(g, logoBounds);
+    g.drawHorizontalLine(toolbarHeight - 1, 0.0f, static_cast<float>(getWidth()));
+    g.setColour(Theme::textPrimary);
+    g.setFont(juce::FontOptions(19.0f, juce::Font::bold));
+    g.drawText("MC AMP", topBar.reduced(16, 0).removeFromLeft(125), juce::Justification::centredLeft);
 
     auto bottomBar = getLocalBounds().removeFromBottom(statusHeight);
-    juce::ColourGradient botGrad(juce::Colour(0xFF181C22), 0.0f, static_cast<float>(bottomBar.getY()),
-                                 juce::Colour(0xFF0B0D10), 0.0f, static_cast<float>(bottomBar.getBottom()), false);
-    g.setGradientFill(botGrad);
+    g.setColour(juce::Colour(0xff101316));
     g.fillRect(bottomBar);
     g.setColour(Theme::borderStrong);
     g.drawHorizontalLine(bottomBar.getY(), 0.0f, static_cast<float>(getWidth()));

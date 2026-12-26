@@ -2,6 +2,8 @@
 #include "Audio/AudioEngine.h"
 #include "Settings/AppSettings.h"
 #include "Localization/LocalizationManager.h"
+#include <charconv>
+#include <optional>
 
 namespace mcamp
 {
@@ -238,9 +240,121 @@ bool PresetManager::exportPreset(const juce::File& sourceFile, const juce::File&
     return sourceFile.copyFileTo(destFile);
 }
 
+namespace
+{
+juce::var convertAmpliTubePreset(const juce::File& file)
+{
+    if (file.getSize() <= 0 || file.getSize() > 8 * 1024 * 1024)
+        return {};
+    const auto text = file.loadFileAsString();
+    if (text.containsIgnoreCase("<!DOCTYPE") || text.containsIgnoreCase("<!ENTITY"))
+        return {};
+    const auto xml = juce::XmlDocument::parse(text);
+    if (!xml || !xml->hasTagName("Preset"))
+        return {};
+    const auto format = xml->getStringAttribute("Format");
+    if (format != "at4p" && format != "at5p")
+        return {};
+    const auto* chain = xml->getChildByName("Chain");
+    if (chain == nullptr)
+        return {};
+    const auto* ampNode = chain->getChildByName("AmpA");
+    const auto* cabNode = chain->getChildByName("CabA");
+    const auto* amp = ampNode != nullptr ? ampNode->getChildByName("Amp") : nullptr;
+    const auto* cab = cabNode != nullptr ? cabNode->getChildByName("Cab") : nullptr;
+    if (amp == nullptr && cab == nullptr)
+        return {};
+
+    const auto control = [](const juce::XmlElement& node, const char* prefix, float low, float high)
+        -> std::optional<float>
+    {
+        for (int index = 0; index < node.getNumAttributes(); ++index)
+        {
+            const auto key = node.getAttributeName(index);
+            if (!key.equalsIgnoreCase(prefix) && !key.startsWithIgnoreCase(juce::String(prefix) + "_"))
+                continue;
+            const auto value = node.getAttributeValue(index).trim().toStdString();
+            float number = 0.0f;
+            const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
+            if (error == std::errc{} && end == value.data() + value.size() && std::isfinite(number))
+                return juce::jlimit(low, high, number);
+        }
+        return {};
+    };
+
+    auto root = std::make_unique<juce::DynamicObject>();
+    root->setProperty("version", 1);
+    root->setProperty("name", file.getFileNameWithoutExtension() + " (AT import)");
+    root->setProperty("category", "Custom");
+    root->setProperty("favorite", false);
+    root->setProperty("sourceFormat", format);
+    root->setProperty("inputGainDb", 0.0f);
+    root->setProperty("outputGainDb", 0.0f);
+    root->setProperty("masterVolume", 0.75f);
+    root->setProperty("effectsChain", juce::var(juce::Array<juce::var>{}));
+
+    auto ampState = std::make_unique<juce::DynamicObject>();
+    ampState->setProperty("gain", 4.5f);
+    ampState->setProperty("bass", 5.0f);
+    ampState->setProperty("middle", 5.0f);
+    ampState->setProperty("treble", 5.5f);
+    ampState->setProperty("presence", 5.0f);
+    ampState->setProperty("master", 6.5f);
+    ampState->setProperty("bypassed", ampNode == nullptr || ampNode->getBoolAttribute("Bypass") || ampNode->getBoolAttribute("Mute"));
+    auto model = AmpModel::Clean;
+    if (amp != nullptr)
+    {
+        juce::String signature;
+        for (int index = 0; index < amp->getNumAttributes(); ++index)
+            signature += amp->getAttributeName(index).toLowerCase() + " ";
+        if (signature.contains("rectif")) model = AmpModel::RectoHeavy;
+        else if (signature.contains("mesamark") || signature.contains("soldano")) model = AmpModel::HighGain;
+        else if (signature.contains("plexi") || signature.contains("jmp")) model = AmpModel::PlexiLead;
+        else if (signature.contains("ac30")) model = AmpModel::Ac30Chime;
+        else if (signature.contains("tweed")) model = AmpModel::BluesTweed;
+        else if (signature.contains("twin")) model = AmpModel::TwinJazz;
+        const std::pair<const char*, const char*> controls[] = {
+            {"Gain", "gain"}, {"Bass", "bass"}, {"Middle", "middle"},
+            {"Treble", "treble"}, {"Presence", "presence"}, {"Master", "master"}
+        };
+        for (const auto& [source, target] : controls)
+            if (const auto value = control(*amp, source, 0.0f, 10.0f))
+                ampState->setProperty(target, *value);
+        if (!control(*amp, "Gain", 0.0f, 10.0f))
+            ampState->setProperty("gain", control(*amp, "LeadDrive", 0.0f, 10.0f)
+                .value_or(control(*amp, "Volume", 0.0f, 10.0f).value_or(4.5f)));
+        if (!control(*amp, "Middle", 0.0f, 10.0f))
+            ampState->setProperty("middle", control(*amp, "Mid", 0.0f, 10.0f).value_or(5.0f));
+    }
+    ampState->setProperty("model", static_cast<int>(model));
+    root->setProperty("amplifier", juce::var(ampState.release()));
+
+    auto cabState = std::make_unique<juce::DynamicObject>();
+    cabState->setProperty("bypassed", cabNode == nullptr || cabNode->getBoolAttribute("Bypass") || cabNode->getBoolAttribute("Mute"));
+    cabState->setProperty("cabinet", static_cast<int>(BuiltinCabinet::Cab2x12Studio));
+    cabState->setProperty("level", 1.0f);
+    cabState->setProperty("micModel", 0);
+    if (cab != nullptr)
+    {
+        const float x = control(*cab, "Mic0XAxis", -1.0f, 1.0f).value_or(0.0f);
+        const float y = control(*cab, "Mic0YAxis", -1.0f, 1.0f).value_or(0.0f);
+        const int speaker = static_cast<int>(control(*cab, "Mic0Speaker", 0.0f, 3.0f).value_or(0.0f));
+        if (speaker > 1)
+            cabState->setProperty("cabinet", static_cast<int>(BuiltinCabinet::Cab4x12Classic));
+        cabState->setProperty("micSpeaker", speaker);
+        cabState->setProperty("micAxis", juce::jlimit(0.0f, 1.0f, std::hypot(x, y)));
+        cabState->setProperty("micDistance", control(*cab, "Mic0Distance", 0.0f, 1.0f).value_or(0.15f));
+        cabState->setProperty("roomMix", control(*cab, "RoomLevel", 0.0f, 1.0f).value_or(0.0f));
+    }
+    root->setProperty("cabinet", juce::var(cabState.release()));
+    return juce::var(root.release());
+}
+}
+
 bool PresetManager::importPreset(const juce::File& sourceFile, juce::String& errorOut)
 {
-    auto parsed = juce::JSON::parse(sourceFile);
+    const bool ampliTube = sourceFile.hasFileExtension("at4p;at5p");
+    auto parsed = ampliTube ? convertAmpliTubePreset(sourceFile) : juce::JSON::parse(sourceFile);
     auto* obj = parsed.getDynamicObject();
     if (obj == nullptr || !obj->hasProperty("version"))
     {
@@ -249,7 +363,8 @@ bool PresetManager::importPreset(const juce::File& sourceFile, juce::String& err
     }
 
     const auto name = obj->hasProperty("name") ? obj->getProperty("name").toString() : sourceFile.getFileNameWithoutExtension();
-    auto dest = getPresetDirectory().getChildFile(sanitizeFileName(name) + ".mcamp.json");
+    auto dest = ampliTube ? getPresetDirectory().getNonexistentChildFile(sanitizeFileName(name), ".mcamp.json")
+                          : getPresetDirectory().getChildFile(sanitizeFileName(name) + ".mcamp.json");
     if (!dest.replaceWithText(juce::JSON::toString(parsed, false)))
     {
         errorOut = tr("err.preset_load", sourceFile.getFileName());

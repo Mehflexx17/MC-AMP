@@ -86,6 +86,23 @@ public:
         expect(!pm.loadPreset(badFile, err));
         expect(err.isNotEmpty());
 
+        beginTest("Import AmpliTube settings into a new preset and restore the selected speaker");
+        const auto foreign = tempDir.getChildFile("Import test.at5p");
+        expect(foreign.replaceWithText(R"(<Preset Format="at5p"><Chain>
+          <AmpA Bypass="0"><Amp Bass_MesaMarkIICPlus="2" LeadDrive_MesaMarkIICPlus="7.5"/></AmpA>
+          <CabA Bypass="0"><Cab Mic0Speaker="2" Mic0XAxis="0.3" Mic0YAxis="0.4" Mic0Distance="0.2"/></CabA>
+        </Chain></Preset>)"));
+        expect(pm.importPreset(foreign, err));
+        const auto imported = tempDir.getChildFile("Import test (AT import).mcamp.json");
+        expect(pm.loadPreset(imported, err));
+        expect(engine.getAmplifier().getModel() == AmpModel::HighGain);
+        expectWithinAbsoluteError(engine.getAmplifier().getGain(), 7.5f, 0.001f);
+        expectEquals(engine.getCabinet().getMicSpeaker(), 2);
+        expectWithinAbsoluteError(engine.getCabinet().getMicAxis(), 0.5f, 0.001f);
+        const auto originalImport = imported.loadFileAsString();
+        expect(pm.importPreset(foreign, err));
+        expectEquals(imported.loadFileAsString(), originalImport);
+
         tempDir.deleteRecursively();
     }
 };

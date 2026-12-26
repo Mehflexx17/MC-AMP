@@ -42,7 +42,7 @@ PresetsView::PresetsView(PresetManager& presetManagerIn, std::function<void()> o
 
     importButton.onClick = [this]
     {
-        fileChooser = std::make_unique<juce::FileChooser>(tr("common.import"), juce::File(), "*.json");
+        fileChooser = std::make_unique<juce::FileChooser>(tr("common.import"), juce::File(), "*.json;*.at4p;*.at5p");
         fileChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                  [this](const juce::FileChooser& fc)
                                  {
@@ -52,6 +52,8 @@ PresetsView::PresetsView(PresetManager& presetManagerIn, std::function<void()> o
                                          juce::String err;
                                          if (!presetManager.importPreset(f, err))
                                              statusLabel.setText(err, juce::dontSendNotification);
+                                         else if (f.hasFileExtension("at4p;at5p"))
+                                             statusLabel.setText(tr("preset.at_import"), juce::dontSendNotification);
                                      }
                                  });
     };

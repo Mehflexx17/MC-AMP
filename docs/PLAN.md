@@ -36,3 +36,5 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - v2 Git ile GitHub'a gönderildi. Kullanıcı FL Studio canlı testini daha sonra kendisi yapacak.
 - VST3 için NeuralAmpModelerCore yükleyicisi, ses thread'i dışındaki model hazırlığı ve geçişli amfi seçimi eklendi. Eşleşen örnekleme hızındaki mono modeller destekleniyor. Model yolu host durumunda saklanıyor.
 - VST3'te Amp/Wah/Cab sırası sürüklenerek değiştirilebiliyor ve host durumuna kaydediliyor. Standalone ile sürükleme bileşeni ortak. Tam pedal kataloğu ve paralel yollar bekliyor.
+- Standalone kabinde hoparlöre tıklamak mikrofonun hedefini değiştirir. Seçim preset ile kaydedilir.
+- Standalone, AmpliTube XML `.at4p` ve `.at5p` dosyalarından ilk amfi/kabin ayarlarının desteklenen bölümünü ayrı bir yaklaşık preset olarak içe aktarır. Pedallar, gömülü IR ve paralel yollar aktarılmaz.

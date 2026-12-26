@@ -51,6 +51,7 @@ private:
     StageMode stageMode = StageMode::AmpHead;
     GearTab gearTab = GearTab::Amps;
     juce::Rectangle<float> cab3dStageRect;
+    std::array<juce::Rectangle<float>, 4> speakerBounds;
     juce::Rectangle<int> chainDropArea;
 
     // Top-left preset & stage switcher strip inside Studio

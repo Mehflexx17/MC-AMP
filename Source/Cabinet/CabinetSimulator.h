@@ -60,6 +60,9 @@ public:
 
     void setMicAxis(float axis01) noexcept { micAxis.store(juce::jlimit(0.0f, 1.0f, axis01), std::memory_order_relaxed); }
     float getMicAxis() const noexcept { return micAxis.load(std::memory_order_relaxed); }
+    static int speakerCount(BuiltinCabinet cabinet) noexcept;
+    int getMicSpeaker() const noexcept;
+    void setMicSpeaker(int speaker) noexcept;
 
     void setMicDistance(float dist01) noexcept { micDistance.store(juce::jlimit(0.0f, 1.0f, dist01), std::memory_order_relaxed); }
     float getMicDistance() const noexcept { return micDistance.load(std::memory_order_relaxed); }
@@ -91,10 +94,12 @@ private:
     std::atomic<float> level { 1.0f };
     std::atomic<int> micModel { static_cast<int>(MicModel::Dynamic57) };
     std::atomic<float> micAxis { 0.25f };     // 0=center cap, 1=cone edge
+    std::atomic<int> micSpeaker { 0 };
     std::atomic<float> micDistance { 0.15f }; // 0=close, 1=far
     std::atomic<float> roomMix { 0.15f };
 
     int lastMicModel = -1;
+    int lastMicSpeaker = -1;
     float lastAxis = -1.0f;
     float lastDist = -1.0f;
 };

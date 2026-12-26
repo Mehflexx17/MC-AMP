@@ -144,18 +144,37 @@ bool CabinetSimulator::loadImpulseResponse(const juce::File& wavFile, juce::Stri
     return true;
 }
 
+int CabinetSimulator::speakerCount(BuiltinCabinet cab) noexcept
+{
+    if (cab <= BuiltinCabinet::Cab1x12Alnico || cab == BuiltinCabinet::CustomIR)
+        return 1;
+    return cab <= BuiltinCabinet::Cab2x12Jazz ? 2 : 4;
+}
+
+int CabinetSimulator::getMicSpeaker() const noexcept
+{
+    return juce::jlimit(0, speakerCount(getSelectedCabinet()) - 1, micSpeaker.load(std::memory_order_relaxed));
+}
+
+void CabinetSimulator::setMicSpeaker(int speaker) noexcept
+{
+    micSpeaker.store(juce::jlimit(0, speakerCount(getSelectedCabinet()) - 1, speaker), std::memory_order_relaxed);
+}
+
 void CabinetSimulator::updateMicFiltersIfNeeded() noexcept
 {
     const int mm = micModel.load(std::memory_order_relaxed);
     const float ax = micAxis.load(std::memory_order_relaxed);
     const float dt = micDistance.load(std::memory_order_relaxed);
+    const int speaker = getMicSpeaker();
 
-    if (mm == lastMicModel && ax == lastAxis && dt == lastDist)
+    if (mm == lastMicModel && ax == lastAxis && dt == lastDist && speaker == lastMicSpeaker)
         return;
 
     lastMicModel = mm;
     lastAxis = ax;
     lastDist = dt;
+    lastMicSpeaker = speaker;
 
     float charFreq = 2800.0f;
     float charGain = 3.0f;
@@ -168,7 +187,7 @@ void CabinetSimulator::updateMicFiltersIfNeeded() noexcept
     }
 
     // Moving mic from center cap (0) to cone edge (1) softens harsh highs
-    const float axisCutoff = 7600.0f - ax * 4200.0f;
+    const float axisCutoff = 7600.0f - ax * 4200.0f - 180.0f * static_cast<float>(speaker);
     // Close mic (0) has proximity bass boost (+4 dB), far mic (1) reduces proximity
     const float proxGain = (1.0f - dt) * 4.0f - 1.0f;
 
@@ -233,6 +252,7 @@ juce::var CabinetSimulator::toJson() const
     obj->setProperty("customIrPath", customIrFile.getFullPathName());
     obj->setProperty("micModel", static_cast<int>(getMicModel()));
     obj->setProperty("micAxis", getMicAxis());
+    obj->setProperty("micSpeaker", getMicSpeaker());
     obj->setProperty("micDistance", getMicDistance());
     obj->setProperty("roomMix", getRoomMix());
     return juce::var(obj);
@@ -267,6 +287,7 @@ void CabinetSimulator::fromJson(const juce::var& v)
         {
             selectBuiltinCabinet(static_cast<BuiltinCabinet>(juce::jlimit(0, 9, cabIdx)));
         }
+        setMicSpeaker(static_cast<int>(obj->getProperty("micSpeaker")));
     }
 }
 
