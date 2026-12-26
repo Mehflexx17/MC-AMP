@@ -291,7 +291,77 @@ juce::var convertAmpliTubePreset(const juce::File& file)
     root->setProperty("inputGainDb", 0.0f);
     root->setProperty("outputGainDb", 0.0f);
     root->setProperty("masterVolume", 0.75f);
-    root->setProperty("effectsChain", juce::var(juce::Array<juce::var>{}));
+    juce::Array<juce::var> effects;
+    const auto importEffects = [&](const char* section, EffectStage stage)
+    {
+        const auto* group = chain->getChildByName(section);
+        if (group == nullptr || group->getBoolAttribute("Bypass") || group->getBoolAttribute("Mute"))
+            return;
+        for (const auto* slot : group->getChildIterator())
+        {
+            if (!slot->getTagName().startsWith("Slot") || effects.size() >= 24)
+                continue;
+            const auto has = [&](const char* key) { return slot->hasAttribute(key); };
+            std::optional<EffectType> type;
+            if (has("DelayTime") && has("Feedback") && has("Filter"))
+                type = EffectType::Delay;
+            else if (has("DecayTime") && has("Density") && has("Mix"))
+                type = EffectType::Reverb;
+            else if (has("BassFreq") && has("MidQ") && has("HighFreq"))
+                type = EffectType::ParametricEQ;
+            else if (has("Attack") && has("Release") && has("Ratio"))
+                type = EffectType::Compressor;
+            if (!type.has_value())
+                continue;
+            auto effect = createEffectByType(*type);
+            effect->setBypassed(slot->getBoolAttribute("Bypass"));
+            effect->setStage(stage);
+            const auto set = [&](int index, const char* key, float min, float max, float scale = 1.0f)
+            {
+                if (const auto value = control(*slot, key, min, max))
+                    effect->setParameterValue(index, *value * scale);
+            };
+            const auto setDb = [&](int index, const char* key)
+            {
+                if (const auto value = control(*slot, key, 0.0001f, 8.0f))
+                    effect->setParameterValue(index, 20.0f * std::log10(*value));
+            };
+            switch (*type)
+            {
+                case EffectType::Delay:
+                    set(0, "DelayTime", 40.0f, 1200.0f);
+                    set(1, "Feedback", 0.0f, 90.0f, 0.01f);
+                    set(2, "Filter", 800.0f, 9000.0f);
+                    set(3, "Mix", 0.0f, 100.0f, 0.01f);
+                    break;
+                case EffectType::Reverb:
+                    set(0, "DecayTime", 0.0f, 10.0f, 0.10f);
+                    set(3, "Mix", 0.0f, 100.0f, 0.01f);
+                    break;
+                case EffectType::ParametricEQ:
+                    set(0, "BassFreq", 40.0f, 300.0f);
+                    setDb(1, "BassGain");
+                    set(2, "MidFreq", 300.0f, 3500.0f);
+                    setDb(3, "MidGain");
+                    set(4, "MidQ", 0.4f, 6.0f);
+                    set(5, "HighFreq", 2000.0f, 10000.0f);
+                    setDb(6, "HighGain");
+                    break;
+                case EffectType::Compressor:
+                    set(1, "Ratio", 1.0f, 12.0f);
+                    set(2, "Attack", 1.0f, 80.0f);
+                    set(3, "Release", 20.0f, 600.0f);
+                    setDb(4, "OutLevel");
+                    break;
+                default: break;
+            }
+            effects.add(effect->toJson());
+        }
+    };
+    importEffects("StompA", EffectStage::Input);
+    importEffects("LoopFxA", EffectStage::Loop);
+    importEffects("RackA", EffectStage::Rack);
+    root->setProperty("effectsChain", juce::var(effects));
 
     auto ampState = std::make_unique<juce::DynamicObject>();
     ampState->setProperty("gain", 4.5f);

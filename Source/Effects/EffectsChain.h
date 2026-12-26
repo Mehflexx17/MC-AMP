@@ -4,6 +4,7 @@
 #include <juce_core/juce_core.h>
 #include <vector>
 #include <memory>
+#include <optional>
 
 namespace mcamp
 {
@@ -17,9 +18,28 @@ public:
     void reset();
     void process(float* left, float* right, int numSamples) noexcept;
 
+    template <typename Amp, typename Cab>
+    void processRig(float* left, float* right, int count, Amp&& amp, Cab&& cab) noexcept
+    {
+        const juce::SpinLock::ScopedTryLockType lock(chainLock);
+        const auto runStage = [&](EffectStage stage)
+        {
+            if (!lock.isLocked())
+                return;
+            for (auto& effect : effects)
+                if (effect->getStage() == stage)
+                    effect->process(left, right, count);
+        };
+        runStage(EffectStage::Input);
+        amp();
+        runStage(EffectStage::Loop);
+        cab();
+        runStage(EffectStage::Rack);
+    }
+
     int addEffect(EffectType type);
     void removeEffect(int index);
-    bool moveEffect(int fromIndex, int toIndex);
+    bool moveEffect(int fromIndex, int toIndex, std::optional<EffectStage> stage = {});
     void clear();
 
     int getNumEffects() const;

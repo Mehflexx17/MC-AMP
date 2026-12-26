@@ -435,9 +435,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
     if (hasWorkBuffers)
     {
         tuner.pushSamples(workBufL.data(), numSamples);
-        effectsChain.process(workBufL.data(), workBufR.data(), numSamples);
-        amplifier.process(workBufL.data(), workBufR.data(), numSamples);
-        cabinet.process(workBufL.data(), workBufR.data(), numSamples);
+        auto* left = workBufL.data();
+        auto* right = workBufR.data();
+        effectsChain.processRig(left, right, numSamples,
+            [&] { amplifier.process(left, right, numSamples); },
+            [&] { cabinet.process(left, right, numSamples); });
 
         for (int i = 0; i < numSamples; ++i)
         {

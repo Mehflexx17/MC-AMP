@@ -1186,18 +1186,29 @@ void AmplifierView::resized()
     auto flowBox = chainDropArea.reduced(16, 12);
     area.removeFromBottom(6);
 
-    const int nodeW = 92;
+    const int nodes = static_cast<int>(flowPedalButtons.size()) + 2;
+    const int gap = 5;
+    const int nodeW = juce::jlimit(16, 108, (flowBox.getWidth() - gap * (nodes - 1)) / nodes);
     const int nodeH = 44;
     const int ny = flowBox.getCentreY() - nodeH / 2;
-    int nx = flowBox.getX() + 10;
-    for (auto& pb : flowPedalButtons)
+    int nx = flowBox.getX();
+    const auto place = [&](juce::Button& button)
     {
-        if (nx + nodeW > flowBox.getRight() - 210) break;
-        pb->setBounds(nx, ny, nodeW, nodeH);
-        nx += nodeW + 10;
-    }
-    flowAmpBtn.setBounds(flowBox.getRight() - 210, ny, 100, nodeH);
-    flowCabBtn.setBounds(flowBox.getRight() - 102, ny, 96, nodeH);
+        button.setBounds(nx, ny, nodeW, nodeH);
+        nx += nodeW + gap;
+    };
+    auto& chain = audioEngine.getEffectsChain();
+    const auto placeStage = [&](EffectStage stage)
+    {
+        for (size_t i = 0; i < flowPedalButtons.size(); ++i)
+            if (const auto* fx = chain.getEffect(static_cast<int>(i)); fx != nullptr && fx->getStage() == stage)
+                place(*flowPedalButtons[i]);
+    };
+    placeStage(EffectStage::Input);
+    place(flowAmpBtn);
+    placeStage(EffectStage::Loop);
+    place(flowCabBtn);
+    placeStage(EffectStage::Rack);
 
     // Upper Stage Area
     if (stageMode == StageMode::AmpHead)
@@ -1298,20 +1309,28 @@ void AmplifierView::itemDropped(const SourceDetails& details)
 
     const auto id = details.description.toString();
     const int model = id.fromFirstOccurrenceOf(":", false, false).getIntValue();
+    auto& chain = audioEngine.getEffectsChain();
+    const int x = details.localPosition.x;
+    const auto stage = x < flowAmpBtn.getBounds().getCentreX() ? EffectStage::Input
+                     : x < flowCabBtn.getBounds().getCentreX() ? EffectStage::Loop
+                                                              : EffectStage::Rack;
+    int boundary = chain.getNumEffects();
+    for (size_t index = 0; index < flowPedalButtons.size(); ++index)
+    {
+        const auto* fx = chain.getEffect(static_cast<int>(index));
+        if (fx == nullptr || fx->getStage() != stage)
+            continue;
+        if (x < flowPedalButtons[index]->getBounds().getCentreX())
+        {
+            boundary = static_cast<int>(index);
+            break;
+        }
+        boundary = static_cast<int>(index) + 1;
+    }
     if (id.startsWith("chain:"))
     {
-        auto& chain = audioEngine.getEffectsChain();
-        int boundary = 0;
-        for (const auto& button : flowPedalButtons)
-        {
-            if (button->getBounds().isEmpty() || details.localPosition.x < button->getBounds().getCentreX())
-                break;
-            ++boundary;
-        }
-        if (details.localPosition.x >= flowAmpBtn.getX())
-            boundary = chain.getNumEffects();
         const int destination = boundary > model ? boundary - 1 : boundary;
-        if (chain.moveEffect(model, destination))
+        if (chain.moveEffect(model, destination, stage))
         {
             selectedChainIndex = destination;
             rebuildPedalboard();
@@ -1331,18 +1350,9 @@ void AmplifierView::itemDropped(const SourceDetails& details)
             break;
         case GearCardButton::Kind::Pedal:
         {
-            auto& chain = audioEngine.getEffectsChain();
             const int added = chain.addEffect(static_cast<EffectType>(model));
-            int position = 0;
-            for (const auto& button : flowPedalButtons)
-            {
-                if (button->getBounds().isEmpty() || details.localPosition.x < button->getBounds().getCentreX())
-                    break;
-                ++position;
-            }
-            selectedChainIndex = details.localPosition.x >= flowAmpBtn.getX() ? added : juce::jmin(position, added);
-            if (selectedChainIndex != added)
-                chain.moveEffect(added, selectedChainIndex);
+            selectedChainIndex = juce::jmin(boundary, added);
+            chain.moveEffect(added, selectedChainIndex, stage);
             setStageMode(StageMode::Pedalboard);
             break;
         }

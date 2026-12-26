@@ -58,6 +58,8 @@ struct EffectParameter
     void reset() noexcept { value.store(defaultVal, std::memory_order_relaxed); }
 };
 
+enum class EffectStage { Input, Loop, Rack };
+
 class EffectBase
 {
 public:
@@ -74,6 +76,8 @@ public:
 
     void setBypassed(bool b) noexcept { bypassed.store(b, std::memory_order_relaxed); }
     bool isBypassed() const noexcept { return bypassed.load(std::memory_order_relaxed); }
+    EffectStage getStage() const noexcept { return stage.load(std::memory_order_relaxed); }
+    void setStage(EffectStage value) noexcept { stage.store(value, std::memory_order_relaxed); }
 
     int getNumParameters() const noexcept { return static_cast<int>(params.size()); }
     EffectParameter& getParameter(int index) { return params.at(static_cast<size_t>(index)); }
@@ -103,6 +107,7 @@ public:
         auto* obj = new juce::DynamicObject();
         obj->setProperty("type", static_cast<int>(type));
         obj->setProperty("bypassed", isBypassed());
+        obj->setProperty("stage", static_cast<int>(getStage()));
 
         auto* pObj = new juce::DynamicObject();
         for (const auto& p : params)
@@ -115,6 +120,7 @@ public:
     {
         if (auto* obj = v.getDynamicObject())
         {
+            setStage(static_cast<EffectStage>(juce::jlimit(0, 2, static_cast<int>(obj->getProperty("stage")))));
             if (obj->hasProperty("bypassed"))
                 setBypassed(static_cast<bool>(obj->getProperty("bypassed")));
 
@@ -142,6 +148,7 @@ protected:
 private:
     EffectType type;
     std::atomic<bool> bypassed { false };
+    std::atomic<EffectStage> stage { EffectStage::Input };
 };
 
 } // namespace mcamp

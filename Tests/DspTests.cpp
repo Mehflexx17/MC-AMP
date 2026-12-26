@@ -79,6 +79,20 @@ public:
         legacy.fromJson(saved);
         expect(!legacy.getDynamicMode());
 
+        beginTest("Imported loop and rack stages process between the amp and cabinet and after the cabinet");
+        EffectsChain routed;
+        for (const auto stage : {EffectStage::Input, EffectStage::Loop, EffectStage::Rack})
+        {
+            const int index = routed.addEffect(EffectType::Volume);
+            expect(routed.moveEffect(index, index, stage) || stage == EffectStage::Input);
+            routed.setEffectParameter(index, 0, 0.5f);
+        }
+        float sample = 0.2f;
+        routed.processRig(&sample, nullptr, 1,
+            [&] { expectWithinAbsoluteError(sample, 0.1f, 0.001f); sample += 0.2f; },
+            [&] { expectWithinAbsoluteError(sample, 0.15f, 0.001f); sample *= 2.0f; });
+        expectWithinAbsoluteError(sample, 0.15f, 0.001f);
+
         beginTest("Cabinet simulator processes built-in IRs and respects bypass");
         CabinetSimulator cab;
         cab.prepare(sr, n);
