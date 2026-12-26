@@ -40,11 +40,25 @@ public:
         repaint();
     }
 
+    void setPedalboardStyle(bool enabled) { pedalboardStyle = enabled; }
+
     bool isChainNode = false;
 
     void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
     {
         auto b = getLocalBounds().toFloat().reduced(2.0f);
+
+        if (pedalboardStyle)
+        {
+            auto title = b.removeFromBottom(24);
+            g.setColour(juce::Colours::black.withAlpha(0.34f));
+            g.fillEllipse(b.withTrimmedTop(b.getHeight() * 0.64f).reduced(3, 5));
+            g.drawImage(art, b.reduced(0, 3), juce::RectanglePlacement::centred);
+            g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
+            g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+            g.drawFittedText(getButtonText(), title.toNearestInt(), juce::Justification::centred, 1);
+            return;
+        }
 
         // 3D cast shadow
         if (!isButtonDown)
@@ -82,6 +96,7 @@ public:
     }
 
 private:
+    bool pedalboardStyle = false;
     juce::Colour accent;
     juce::Image art;
 };

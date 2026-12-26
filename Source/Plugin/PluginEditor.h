@@ -461,7 +461,7 @@ private:
     juce::TextButton pedalsButton { "Pedals" };
     PluginPedalEditor pedalEditor;
     std::array<juce::ToggleButton, 4> switches { juce::ToggleButton{"Amp bypass"}, juce::ToggleButton{"Dynamic amp"},
-                                               juce::ToggleButton{"Cab bypass"}, juce::ToggleButton{"Wah active"} };
+                                               juce::ToggleButton{"Cab bypass"}, juce::ToggleButton{"Wah on/off"} };
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> switchAttachments;
     std::array<Control, 14> controls;
     juce::AudioProcessorValueTreeState& parameters;

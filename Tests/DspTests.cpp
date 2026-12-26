@@ -147,6 +147,23 @@ public:
             }
         }
 
+        beginTest("Wah treadle emphasizes opposite ends of the sweep");
+        const auto wahResponse = [&](float position, float frequency)
+        {
+            WahEffect wah;
+            wah.setParameterValue(0, position);
+            wah.setParameterValue(1, 0.0f);
+            wah.setParameterValue(3, 1.0f);
+            wah.prepare(sr, 4096);
+            std::vector<float> left(4096), right(4096);
+            for (size_t i = 0; i < left.size(); ++i)
+                left[i] = right[i] = 0.1f * std::sin(static_cast<float>(i * frequency / sr) * juce::MathConstants<float>::twoPi);
+            wah.process(left.data(), right.data(), static_cast<int>(left.size()));
+            return rms(std::vector<float>(left.begin() + 2048, left.end()));
+        };
+        expect(wahResponse(0.0f, 425.0f) > 2.0 * wahResponse(1.0f, 425.0f));
+        expect(wahResponse(1.0f, 2200.0f) > 2.0 * wahResponse(0.0f, 2200.0f));
+
         beginTest("EffectsChain add, move, remove, and JSON roundtrip");
         EffectsChain chain;
         chain.prepare(sr, n);
