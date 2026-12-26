@@ -21,6 +21,6 @@ Değişiklikler:
 
 Manuel kontrol: yedi kontrollü Parametric EQ ekleyin, küçük pencerede bütün kontrollere kaydırarak erişin. Kabinleri dar/geniş pencerede inceleyin. Bir preseti mevcut başka bir presetin adına yeniden adlandırmayı deneyin; iki dosya korunmalıdır.
 
-VST3 önizlemesinde mevcut amfi ve kabin DSP'si, otomasyon parametreleri ve 425–2200 Hz TPT wah bulunur. FL Studio'da Plugin Manager üzerinden önizleme klasörünü arama yoluna ekleyip taratın. Mixer'a **MC AMP FX** ekleyin, düşük seviyeli girişle deneyin ve projeyi kaydedip yeniden açın. Blender klasörü düzenlenebilir üç örnek model ve renderlarını içerir.
+VST3 önizlemesi 4× amfi oversampling, host gecikme bildirimi, otomasyon parametreleri ve 425–2200 Hz TPT wah içerir. Amp, Wah ve Cab ekranları Standalone ile aynı Blender renderlarını kullanır. FL Studio'da Plugin Manager üzerinden önizleme klasörünü arama yoluna ekleyip taratın. Mixer'a **MC AMP FX** ekleyin, düşük seviyeli girişle deneyin ve projeyi kaydedip yeniden açın.
 
-Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Amfi oversampling ve devre tone stack, NAM, çoklu kabin ve ortak 3D editör bekliyor.
+Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Standalone oversampling, devre tone stack, NAM, çoklu kabin ve ortak zincir editörü bekliyor.

@@ -151,7 +151,7 @@ juce_add_plugin(MC_AMP_FX
     VST3_CATEGORIES Fx
 )
 target_sources(MC_AMP_FX PRIVATE Source/Plugin/PluginProcessor.cpp)
-target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core juce::juce_audio_processors)
+target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core MC_AMP_GearArt juce::juce_audio_processors)
 target_compile_definitions(MC_AMP_FX PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0)
 
 enable_testing()

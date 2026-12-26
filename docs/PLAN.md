@@ -28,8 +28,9 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - Blender için özgün amfi, pedal ve kabin örneklerinin kaynak betiği eklendi. Örnekler ayrı .blend ve şeffaf PNG olarak üretilir.
 - Üç Blender renderı Standalone ekipman tarayıcısına gömüldü. Zincir pedal kartları da pedal renderını kullanıyor. Tam ekran ekipman görünümleri bekliyor.
 - FL Studio, pluginval, NAM ve DSP ölçümleri henüz yapılmadı.
-- İlk VST3 hedefi eklendi. Mevcut amfi ve kabin DSP'si, APVTS parametreleri, giriş seçimi, değişken blok ve TPT wah prototipi içeriyor. Tam zincir, MIDI eşleme, NAM ve ortak 3D editör bekliyor.
+- VST3, amfi ve kabin DSP'si, APVTS, giriş seçimi, değişken blok ve TPT wah içeriyor. VST3 editörü Standalone ile aynı Blender renderlarını kullanıyor. Tam zincir, MIDI eşleme, NAM ve iki biçimin ortak zincir editörü bekliyor.
 - Tek Standalone çıkışına iki kanalın ortalaması gönderiliyor ve bağlı olmayan çıkışlar metreleri beslemiyor. ASIO köprüsü ek PCM biçimlerini destekliyor. Fiziksel FL Studio ASIO çıkışı yeniden denenmeli.
 - Blender ile 18 ayrı pedal üretildi. Tarayıcı, zincir ve pedalboard efekt türüne göre ilgili renderı gösteriyor. Düzenlenebilir modeller önizleme paketine ekleniyor.
 - Standalone üst menüsünde tuner ile giriş ve çıkış metreleri bir araya getirildi. Tam 3D ortak editör bekliyor.
-- Dinamik amfi seçeneği bias hareketi, ara kat filtresi, besleme sag ve çıkış filtresi ekliyor. Eski presetlerde Legacy varsayılanı korunuyor. Oversampling, devre tone stack ve NAM bekliyor.
+- Dinamik amfi seçeneği bias hareketi, ara kat filtresi, besleme sag ve çıkış filtresi ekliyor. Eski presetlerde Legacy varsayılanı korunuyor. VST3 amfi yolu 4× oversampling ve host gecikme bildirimi kullanıyor. Standalone oversampling, devre tone stack ve NAM bekliyor.
+- v2 Git ile GitHub'a gönderildi. Kullanıcı FL Studio canlı testini daha sonra kendisi yapacak.

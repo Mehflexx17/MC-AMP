@@ -1,6 +1,7 @@
 #include "Amplifier/AmplifierEngine.h"
 #include "Cabinet/CabinetSimulator.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "PluginEditor.h"
 
 namespace mcamp
 {
@@ -34,7 +35,10 @@ public:
     void prepareToPlay(double rate, int blockSize) override
     {
         capacity = juce::jmax(1, blockSize);
-        amp.prepare(rate, capacity);
+        oversampling.initProcessing(static_cast<size_t>(capacity));
+        oversampling.reset();
+        amp.prepare(rate * oversampling.getOversamplingFactor(),
+                    capacity * static_cast<int>(oversampling.getOversamplingFactor()));
         cabinet.prepare(rate, capacity);
         wah.prepare({rate, static_cast<juce::uint32>(capacity), 2});
         wah.setType(juce::dsp::StateVariableTPTFilterType::bandpass);
@@ -43,7 +47,7 @@ public:
         wahPosition.setCurrentAndTargetValue(wahControl->load());
         wahMix.reset(rate, 0.01);
         wahMix.setCurrentAndTargetValue(wahEnabled->load());
-        setLatencySamples(0);
+        setLatencySamples(juce::roundToInt(oversampling.getLatencyInSamples()));
     }
 
     void releaseResources() override {}
@@ -90,7 +94,12 @@ public:
                 }
                 left[i] = right[i] = dry + (wet - dry) * mix;
             }
-            amp.process(left + start, right + start, count);
+            auto block = juce::dsp::AudioBlock<float>(buffer).getSubsetChannelBlock(0, 2)
+                                                           .getSubBlock(static_cast<size_t>(start), static_cast<size_t>(count));
+            auto upsampled = oversampling.processSamplesUp(block);
+            amp.process(upsampled.getChannelPointer(0), upsampled.getChannelPointer(1),
+                        static_cast<int>(upsampled.getNumSamples()));
+            oversampling.processSamplesDown(block);
             cabinet.process(left + start, right + start, count);
             for (int i = start; i < start + count; ++i)
             {
@@ -101,7 +110,7 @@ public:
     }
 
     bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return new juce::GenericAudioProcessorEditor(*this); }
+    juce::AudioProcessorEditor* createEditor() override { return new PluginEditor(*this, state); }
 
     void getStateInformation(juce::MemoryBlock& data) override
     {
@@ -153,6 +162,9 @@ private:
 
     AmplifierEngine amp;
     CabinetSimulator cabinet;
+    juce::dsp::Oversampling<float> oversampling {
+        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
+    };
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>* const inputChoice = state.getRawParameterValue("input");
     std::atomic<float>* const model = state.getRawParameterValue("ampModel");
