@@ -1,6 +1,6 @@
 #include "AmplifierView.h"
 #include "LookAndFeel_McAmp.h"
-#include "GearArt.h"
+#include "PedalArt.h"
 
 namespace mcamp
 {
@@ -12,8 +12,11 @@ class GearCardButton : public juce::Button
 public:
     enum class Kind { Amp, Pedal, Cab };
 
-    GearCardButton(const juce::String& titleIn, Kind kindIn, juce::Colour accentIn)
-        : juce::Button(titleIn), kind(kindIn), accent(accentIn)
+    GearCardButton(const juce::String& titleIn, Kind kind, int model, juce::Colour accentIn)
+        : juce::Button(titleIn), accent(accentIn),
+          art(kind == Kind::Amp ? juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)
+            : kind == Kind::Cab ? juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)
+                                : getPedalArt(static_cast<EffectType>(model)))
     {
     }
 
@@ -58,10 +61,7 @@ public:
         g.drawRoundedRectangle(b, 6.0f, getToggleState() ? 1.8f : 1.0f);
 
         auto iconArea = b.removeFromTop(isChainNode ? 23.0f : 42.0f).reduced(5.0f, 1.0f);
-        const auto image = kind == Kind::Amp ? juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)
-                         : kind == Kind::Cab ? juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)
-                                            : juce::ImageCache::getFromMemory(GearArt::pedal_png, GearArt::pedal_pngSize);
-        g.drawImage(image, iconArea, juce::RectanglePlacement::centred);
+        g.drawImage(art, iconArea, juce::RectanglePlacement::centred);
         g.setColour(accent);
         g.fillEllipse(b.getX() + 3.0f, b.getY() + 1.0f, 3.0f, 3.0f);
 
@@ -72,8 +72,8 @@ public:
     }
 
 private:
-    Kind kind;
     juce::Colour accent;
+    juce::Image art;
 };
 } // namespace
 
@@ -143,6 +143,12 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
         repaint();
     };
     addAndMakeVisible(ampBypassBtn);
+    ampDynamicsBtn.setClickingTogglesState(true);
+    ampDynamicsBtn.onClick = [this]
+    {
+        audioEngine.getAmplifier().setDynamicMode(ampDynamicsBtn.getToggleState());
+    };
+    addAndMakeVisible(ampDynamicsBtn);
 
     for (int i = 0; i < 6; ++i)
     {
@@ -498,6 +504,7 @@ void AmplifierView::setStageMode(StageMode mode)
     ampPrevBtn.setVisible(isAmp);
     ampNextBtn.setVisible(isAmp);
     ampBypassBtn.setVisible(isAmp);
+    ampDynamicsBtn.setVisible(isAmp);
     for (auto& k : ampKnobs)
     {
         k.label.setVisible(isAmp);
@@ -544,6 +551,7 @@ void AmplifierView::updateTexts()
     recBtn.setButtonText(audioEngine.isRecording() ? tr("studio.rec_stop") : tr("studio.rec_start"));
 
     ampBypassBtn.setButtonText(tr("common.bypass"));
+    ampDynamicsBtn.setButtonText(tr("amp.dynamics"));
     ampKnobs[0].label.setText(tr("amp.gain"), juce::dontSendNotification);
     ampKnobs[1].label.setText(tr("amp.bass"), juce::dontSendNotification);
     ampKnobs[2].label.setText(tr("amp.middle"), juce::dontSendNotification);
@@ -579,7 +587,7 @@ void AmplifierView::rebuildGearBrowser()
 
     auto addCard = [this](const juce::String& label, GearCardButton::Kind kind, int model, juce::Colour accent, bool active, std::function<void()> onClick)
     {
-        auto btn = std::make_unique<GearCardButton>(label, kind, accent);
+        auto btn = std::make_unique<GearCardButton>(label, kind, model, accent);
         btn->dragId = juce::String(static_cast<int>(kind)) + ":" + juce::String(model);
         btn->setToggleState(active, juce::dontSendNotification);
         btn->onClick = std::move(onClick);
@@ -739,7 +747,8 @@ void AmplifierView::rebuildSignalFlow()
     for (int i = 0; i < n; ++i)
     {
         auto* fx = chain.getEffect(i);
-        auto btn = std::make_unique<GearCardButton>(tr(fx->getNameKey()), GearCardButton::Kind::Pedal, Theme::accentOrange);
+        auto btn = std::make_unique<GearCardButton>(tr(fx->getNameKey()), GearCardButton::Kind::Pedal,
+                                                    static_cast<int>(fx->getType()), Theme::accentOrange);
         btn->isChainNode = true;
         btn->dragId = "chain:" + juce::String(i);
         btn->setToggleState(!fx->isBypassed(), juce::dontSendNotification);
@@ -797,6 +806,7 @@ void AmplifierView::refreshFromEngine()
 
     const auto& amp = audioEngine.getAmplifier();
     ampBypassBtn.setToggleState(amp.isBypassed(), juce::dontSendNotification);
+    ampDynamicsBtn.setToggleState(amp.getDynamicMode(), juce::dontSendNotification);
     ampKnobs[0].slider.setValue(amp.getGain(), juce::dontSendNotification);
     ampKnobs[1].slider.setValue(amp.getBass(), juce::dontSendNotification);
     ampKnobs[2].slider.setValue(amp.getMiddle(), juce::dontSendNotification);
@@ -1194,6 +1204,8 @@ void AmplifierView::resized()
         auto topSwitch = head.removeFromTop(28);
         ampPrevBtn.setBounds(topSwitch.removeFromLeft(30));
         ampNextBtn.setBounds(topSwitch.removeFromRight(30));
+        topSwitch.removeFromRight(8);
+        ampDynamicsBtn.setBounds(topSwitch.removeFromRight(106));
 
         head.removeFromTop(head.getHeight() * 0.45f);
         auto plate = head.reduced(56, 4);

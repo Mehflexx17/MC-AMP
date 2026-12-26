@@ -1,7 +1,7 @@
 #include "StompboxPedalComponent.h"
 #include "LookAndFeel_McAmp.h"
 #include "Localization/LocalizationManager.h"
-#include "GearArt.h"
+#include "PedalArt.h"
 
 namespace mcamp
 {
@@ -195,7 +195,7 @@ void StompboxPedalComponent::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
     g.drawText(tr(effect.getNameKey()).toUpperCase(), titleRect, juce::Justification::centred, true);
 
-    const auto render = juce::ImageCache::getFromMemory(GearArt::pedal_png, GearArt::pedal_pngSize);
+    const auto render = getPedalArt(effect.getType());
     auto renderArea = bounds.withTrimmedTop(43.0f).removeFromTop(110.0f).reduced(4.0f, 1.0f);
     g.drawImage(render, renderArea, juce::RectanglePlacement::centred);
 

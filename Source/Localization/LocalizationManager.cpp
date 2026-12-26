@@ -161,6 +161,7 @@ void LocalizationManager::initializeDictionaries()
     add("amp.treble", "Treble", "Treble");
     add("amp.presence", "Presence", "Presence");
     add("amp.master", "Master", "Master");
+    add("amp.dynamics", "Dinamik Amfi", "Dynamic Amp");
     add("cab.title", "Kabin Simülasyonu", "Cabinet Simulation");
     add("cab.model", "Kabin Modeli", "Cabinet Model");
     add("cab.load_ir", "IR Dosyası Yükle (.wav)", "Load IR File (.wav)");

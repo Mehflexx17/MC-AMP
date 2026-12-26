@@ -66,6 +66,7 @@ private:
     juce::TextButton ampPrevBtn { "<" };
     juce::TextButton ampNextBtn { ">" };
     juce::TextButton ampBypassBtn;
+    juce::TextButton ampDynamicsBtn;
     struct KnobUnit
     {
         juce::Label label;

@@ -55,6 +55,30 @@ public:
             expect(rms(l) > 0.01, "Amp model produced silence: " + juce::String(m));
         }
 
+        beginTest("Dynamic amp remains finite and legacy presets restore legacy processing");
+        AmplifierEngine legacy;
+        AmplifierEngine dynamic;
+        legacy.prepare(sr, n);
+        dynamic.prepare(sr, n);
+        dynamic.setDynamicMode(true);
+        std::vector<float> legacySamples, dynamicSamples;
+        makeSine(legacySamples, dynamicSamples);
+        legacy.process(legacySamples.data(), nullptr, n);
+        dynamic.process(dynamicSamples.data(), nullptr, n);
+        double difference = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            expect(std::isfinite(dynamicSamples[static_cast<size_t>(i)]));
+            difference += std::abs(dynamicSamples[static_cast<size_t>(i)] - legacySamples[static_cast<size_t>(i)]);
+        }
+        expect(difference > 0.01);
+        auto saved = dynamic.toJson();
+        legacy.fromJson(saved);
+        expect(legacy.getDynamicMode());
+        saved.getDynamicObject()->removeProperty("dynamicMode");
+        legacy.fromJson(saved);
+        expect(!legacy.getDynamicMode());
+
         beginTest("Cabinet simulator processes built-in IRs and respects bypass");
         CabinetSimulator cab;
         cab.prepare(sr, n);

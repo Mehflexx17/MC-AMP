@@ -80,8 +80,15 @@ if(WIN32)
 endif()
 
 # Standalone GUI Application
+set(MC_AMP_PEDAL_ART)
+foreach(index RANGE 0 17)
+    if(index LESS 10)
+        set(index "0${index}")
+    endif()
+    list(APPEND MC_AMP_PEDAL_ART "Assets/Blender/pedal_${index}.png")
+endforeach()
 juce_add_binary_data(MC_AMP_GearArt NAMESPACE GearArt HEADER_NAME GearArt.h
-    SOURCES Assets/Blender/amp.png Assets/Blender/pedal.png Assets/Blender/cabinet.png)
+    SOURCES Assets/Blender/amp.png Assets/Blender/cabinet.png ${MC_AMP_PEDAL_ART})
 
 juce_add_gui_app(MC_AMP
     PRODUCT_NAME "MC AMP"

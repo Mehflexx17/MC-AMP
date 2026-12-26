@@ -61,6 +61,7 @@ public:
         amp.setMaster(master->load());
         amp.setModel(static_cast<AmpModel>(static_cast<int>(model->load())));
         amp.setBypassed(ampBypass->load() >= 0.5f);
+        amp.setDynamicMode(ampDynamics->load() >= 0.5f);
         cabinet.setBypassed(cabBypass->load() >= 0.5f);
         wahPosition.setTargetValue(wahControl->load());
         wahMix.setTargetValue(wahEnabled->load());
@@ -145,6 +146,7 @@ private:
             juce::ParameterID{"wahPosition", 1}, "Wah position", juce::NormalisableRange<float>{0.0f, 1.0f}, 0.5f));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"wahEnabled", 1}, "Wah", false));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"ampBypass", 1}, "Amp bypass", false));
+        layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"ampDynamics", 1}, "Dynamic amp", false));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"cabBypass", 1}, "Cabinet bypass", false));
         return layout;
     }
@@ -163,6 +165,7 @@ private:
     std::atomic<float>* const presence = state.getRawParameterValue("presence");
     std::atomic<float>* const master = state.getRawParameterValue("master");
     std::atomic<float>* const ampBypass = state.getRawParameterValue("ampBypass");
+    std::atomic<float>* const ampDynamics = state.getRawParameterValue("ampDynamics");
     std::atomic<float>* const cabBypass = state.getRawParameterValue("cabBypass");
     std::atomic<float>* const wahControl = state.getRawParameterValue("wahPosition");
     std::atomic<float>* const wahEnabled = state.getRawParameterValue("wahEnabled");

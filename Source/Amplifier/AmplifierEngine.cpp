@@ -91,6 +91,8 @@ void AmplifierEngine::updateFiltersIfNeeded() noexcept
         ch.trebleFilter.setHighShelf(currentSampleRate, 2600.0f, trebleDb, 0.75f);
         ch.presenceFilter.setHighShelf(currentSampleRate, 4200.0f, presDb, 0.85f);
         ch.postLpf.setLowPass(currentSampleRate, lpfFreq, 0.707f);
+        ch.couplingHpf.setHighPass(currentSampleRate, hpfFreq * 1.15f, 0.707f);
+        ch.transformerShelf.setLowShelf(currentSampleRate, 125.0f, 2.4f - 0.32f * static_cast<float>(m));
     }
 }
 
@@ -139,6 +141,16 @@ void AmplifierEngine::process(float* left, float* right, int numSamples) noexcep
     }
 
     const float masterGain = 0.25f + mNorm * 1.15f;
+    const bool dynamic = getDynamicMode();
+    const auto coefficient = [this](float seconds) noexcept
+    {
+        return 1.0f - std::exp(-1.0f / (static_cast<float>(currentSampleRate) * seconds));
+    };
+    const float biasAttack = dynamic ? coefficient(0.012f) : 0.0f;
+    const float biasRelease = dynamic ? coefficient(0.075f) : 0.0f;
+    const float supplyAttack = dynamic ? coefficient(0.022f) : 0.0f;
+    const float supplyRelease = dynamic ? coefficient(0.14f) : 0.0f;
+    const float sagDepth = 0.13f + 0.035f * static_cast<float>(m % 4);
     // Balanced output trim per amp model so Clean/Crunch/HighGain sit at consistent loudness
     float modelTrim = 0.72f;
     if (m <= 2) modelTrim = 0.88f;
@@ -155,13 +167,23 @@ void AmplifierEngine::process(float* left, float* right, int numSamples) noexcep
             x = ch.preEmphasis.process(x);
 
             // Stage 1 preamp
-            x = dsp::tubeAsymmetric(x * preDrive, asymBias);
+            float bias = asymBias;
+            if (dynamic)
+            {
+                const float level = juce::jmin(1.0f, std::abs(x * preDrive));
+                const float speed = level > ch.biasEnvelope ? biasAttack : biasRelease;
+                ch.biasEnvelope = dsp::flushDenormal(ch.biasEnvelope + speed * (level - ch.biasEnvelope));
+                bias += 0.16f * ch.biasEnvelope;
+            }
+            x = dsp::tubeAsymmetric(x * preDrive, bias);
             x = ch.dc1.process(x);
 
             // Stage 2 preamp (for crunch/rock/high-gain/metal)
             if (twoStage)
             {
-                x = dsp::tubeAsymmetric(x * stage2Drive, -asymBias * 0.6f);
+                if (dynamic)
+                    x = ch.couplingHpf.process(x);
+                x = dsp::tubeAsymmetric(x * stage2Drive, -bias * 0.6f);
                 x = ch.dc2.process(x);
             }
 
@@ -172,7 +194,16 @@ void AmplifierEngine::process(float* left, float* right, int numSamples) noexcep
 
             // Power amp Presence + Master saturation + smooth limiter
             x = ch.presenceFilter.process(x);
-            x = dsp::softClipTanh(x * masterGain);
+            if (dynamic)
+            {
+                const float demand = juce::jmin(1.0f, std::abs(x * masterGain));
+                const float speed = demand > ch.supplyEnvelope ? supplyAttack : supplyRelease;
+                ch.supplyEnvelope = dsp::flushDenormal(ch.supplyEnvelope + speed * (demand - ch.supplyEnvelope));
+                const float supply = 1.0f - sagDepth * ch.supplyEnvelope;
+                x = ch.transformerShelf.process(std::tanh(x * masterGain / supply) * supply);
+            }
+            else
+                x = dsp::softClipTanh(x * masterGain);
             x = ch.postLpf.process(x);
 
             buf[i] = juce::jlimit(-0.96f, 0.96f, std::tanh(x * modelTrim * 1.15f));
@@ -188,6 +219,7 @@ juce::var AmplifierEngine::toJson() const
     auto* obj = new juce::DynamicObject();
     obj->setProperty("model", getModel() == AmpModel::Clean ? 0 : static_cast<int>(getModel()));
     obj->setProperty("bypassed", isBypassed());
+    obj->setProperty("dynamicMode", getDynamicMode());
     obj->setProperty("gain", getGain());
     obj->setProperty("bass", getBass());
     obj->setProperty("middle", getMiddle());
@@ -201,6 +233,7 @@ void AmplifierEngine::fromJson(const juce::var& v)
 {
     if (auto* obj = v.getDynamicObject())
     {
+        setDynamicMode(static_cast<bool>(obj->getProperty("dynamicMode")));
         if (obj->hasProperty("model"))
             setModel(static_cast<AmpModel>(juce::jlimit(0, 11, static_cast<int>(obj->getProperty("model")))));
         if (obj->hasProperty("bypassed"))
