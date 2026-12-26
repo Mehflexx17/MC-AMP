@@ -140,6 +140,25 @@ target_compile_definitions(MC_AMP
 )
 
 # Automated Tests
+include(FetchContent)
+FetchContent_Declare(mcamp_nam
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG 98e6836298529c130241c3a54fc990a2c841f3ec
+    GIT_SUBMODULES Dependencies/eigen
+    SOURCE_SUBDIR mcamp-no-upstream-targets
+)
+FetchContent_MakeAvailable(mcamp_nam)
+file(GLOB_RECURSE MC_AMP_NAM_SOURCES CONFIGURE_DEPENDS "${mcamp_nam_SOURCE_DIR}/NAM/*.cpp")
+add_library(MC_AMP_NAM OBJECT ${MC_AMP_NAM_SOURCES})
+target_include_directories(MC_AMP_NAM SYSTEM PUBLIC
+    "${mcamp_nam_SOURCE_DIR}/NAM"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/eigen"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
+target_compile_definitions(MC_AMP_NAM PUBLIC NOMINMAX NAM_SAMPLE_FLOAT)
+if(MSVC)
+    target_compile_options(MC_AMP_NAM PRIVATE /EHsc)
+endif()
+
 juce_add_plugin(MC_AMP_FX
     COMPANY_NAME "MC AMP Open Source"
     BUNDLE_ID "org.mcamp.fx"
@@ -152,6 +171,12 @@ juce_add_plugin(MC_AMP_FX
 )
 target_sources(MC_AMP_FX PRIVATE Source/Plugin/PluginProcessor.cpp)
 target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core MC_AMP_GearArt juce::juce_audio_processors)
+target_include_directories(MC_AMP_FX SYSTEM PRIVATE
+    "${mcamp_nam_SOURCE_DIR}/NAM"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/eigen"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
+target_compile_definitions(MC_AMP_FX PRIVATE NOMINMAX NAM_SAMPLE_FLOAT)
+target_sources(MC_AMP_FX_VST3 PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
 target_compile_definitions(MC_AMP_FX PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0)
 
 enable_testing()
@@ -162,11 +187,16 @@ add_executable(MC_AMP_Tests
     Tests/AudioEngineTests.cpp
     Tests/DspTests.cpp
     Tests/MidiAndPresetTests.cpp
+    Tests/NamStageTests.cpp
 )
 
 target_link_libraries(MC_AMP_Tests
     PRIVATE
         MC_AMP_Core
 )
+target_sources(MC_AMP_Tests PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
+set_source_files_properties(Tests/NamStageTests.cpp PROPERTIES
+    COMPILE_DEFINITIONS "NOMINMAX;NAM_SAMPLE_FLOAT"
+    INCLUDE_DIRECTORIES "${mcamp_nam_SOURCE_DIR}/NAM;${mcamp_nam_SOURCE_DIR}/Dependencies/eigen;${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
 
 add_test(NAME MC_AMP_UnitTests COMMAND MC_AMP_Tests)

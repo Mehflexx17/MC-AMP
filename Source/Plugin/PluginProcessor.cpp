@@ -2,6 +2,7 @@
 #include "Cabinet/CabinetSimulator.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginEditor.h"
+#include "NamStage.h"
 
 namespace mcamp
 {
@@ -47,7 +48,9 @@ public:
         wahPosition.setCurrentAndTargetValue(wahControl->load());
         wahMix.reset(rate, 0.01);
         wahMix.setCurrentAndTargetValue(wahEnabled->load());
-        setLatencySamples(juce::roundToInt(oversampling.getLatencyInSamples()));
+        const int latency = juce::roundToInt(oversampling.getLatencyInSamples());
+        namStage.prepare(rate, capacity, latency);
+        setLatencySamples(latency);
     }
 
     void releaseResources() override {}
@@ -64,7 +67,8 @@ public:
         amp.setPresence(presence->load());
         amp.setMaster(master->load());
         amp.setModel(static_cast<AmpModel>(static_cast<int>(model->load())));
-        amp.setBypassed(ampBypass->load() >= 0.5f);
+        const bool bypassAmp = ampBypass->load() >= 0.5f;
+        amp.setBypassed(bypassAmp);
         amp.setDynamicMode(ampDynamics->load() >= 0.5f);
         cabinet.setBypassed(cabBypass->load() >= 0.5f);
         wahPosition.setTargetValue(wahControl->load());
@@ -75,6 +79,7 @@ public:
         const bool stereo = getTotalNumInputChannels() > 1;
         const float input = juce::Decibels::decibelsToGain(inputGain->load());
         const float output = juce::Decibels::decibelsToGain(outputGain->load());
+        const auto order = pluginStageOrders[static_cast<size_t>(juce::jlimit(0, 5, static_cast<int>(stageOrder->load())))];
         for (int start = 0; start < buffer.getNumSamples(); start += capacity)
         {
             const int count = juce::jmin(capacity, buffer.getNumSamples() - start);
@@ -84,23 +89,39 @@ public:
                 const float r = stereo ? finite(right[i]) : l;
                 const float mono = inputMode == 0 ? l : (inputMode == 1 ? r : 0.5f * l + 0.5f * r);
                 const float dry = juce::jlimit(-32.0f, 32.0f, mono * input);
-                const float position = wahPosition.getNextValue();
-                const float mix = wahMix.getNextValue();
-                float wet = dry;
-                if (mix > 0.0f)
-                {
-                    wah.setCutoffFrequency(425.0f * std::pow(2200.0f / 425.0f, position));
-                    wet = wah.processSample(0, dry) * 0.32f + dry * 0.25f;
-                }
-                left[i] = right[i] = dry + (wet - dry) * mix;
+                left[i] = right[i] = dry;
             }
             auto block = juce::dsp::AudioBlock<float>(buffer).getSubsetChannelBlock(0, 2)
                                                            .getSubBlock(static_cast<size_t>(start), static_cast<size_t>(count));
-            auto upsampled = oversampling.processSamplesUp(block);
-            amp.process(upsampled.getChannelPointer(0), upsampled.getChannelPointer(1),
-                        static_cast<int>(upsampled.getNumSamples()));
-            oversampling.processSamplesDown(block);
-            cabinet.process(left + start, right + start, count);
+            for (const int stage : order)
+            {
+                if (stage == 0)
+                {
+                    namStage.captureInput(left + start, count);
+                    auto upsampled = oversampling.processSamplesUp(block);
+                    amp.process(upsampled.getChannelPointer(0), upsampled.getChannelPointer(1),
+                                static_cast<int>(upsampled.getNumSamples()));
+                    oversampling.processSamplesDown(block);
+                    namStage.blend(left + start, right + start, count, bypassAmp);
+                }
+                else if (stage == 1)
+                {
+                    for (int i = start; i < start + count; ++i)
+                    {
+                        const float position = wahPosition.getNextValue();
+                        const float mix = wahMix.getNextValue();
+                        if (mix <= 0.0f)
+                            continue;
+                        wah.setCutoffFrequency(425.0f * std::pow(2200.0f / 425.0f, position));
+                        const float wetL = wah.processSample(0, left[i]) * 0.32f + left[i] * 0.25f;
+                        const float wetR = wah.processSample(1, right[i]) * 0.32f + right[i] * 0.25f;
+                        left[i] += (wetL - left[i]) * mix;
+                        right[i] += (wetR - right[i]) * mix;
+                    }
+                }
+                else
+                    cabinet.process(left + start, right + start, count);
+            }
             for (int i = start; i < start + count; ++i)
             {
                 left[i] = juce::jlimit(-1.0f, 1.0f, finite(left[i] * output));
@@ -110,7 +131,15 @@ public:
     }
 
     bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return new PluginEditor(*this, state); }
+    juce::AudioProcessorEditor* createEditor() override
+    {
+        return new PluginEditor(*this, state, [this](const juce::File& file)
+        {
+            const auto path = file.getFullPathName();
+            state.state.setProperty("namPath", path, nullptr);
+            namStage.select(path);
+        }, [this] { return namStage.getStatus(); });
+    }
 
     void getStateInformation(juce::MemoryBlock& data) override
     {
@@ -122,7 +151,10 @@ public:
     {
         if (const auto xml = getXmlFromBinary(data, size))
             if (xml->hasTagName(state.state.getType()))
+            {
                 state.replaceState(juce::ValueTree::fromXml(*xml));
+                namStage.select(state.state.getProperty("namPath").toString());
+            }
     }
 
 private:
@@ -154,6 +186,10 @@ private:
         layout.add(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID{"wahPosition", 1}, "Wah position", juce::NormalisableRange<float>{0.0f, 1.0f}, 0.5f));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"wahEnabled", 1}, "Wah", false));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID{"stageOrder", 1}, "Signal order",
+            juce::StringArray{"Wah > Amp > Cab", "Amp > Wah > Cab", "Amp > Cab > Wah",
+                              "Wah > Cab > Amp", "Cab > Amp > Wah", "Cab > Wah > Amp"}, 0));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"ampBypass", 1}, "Amp bypass", false));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"ampDynamics", 1}, "Dynamic amp", false));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"cabBypass", 1}, "Cabinet bypass", false));
@@ -162,6 +198,7 @@ private:
 
     AmplifierEngine amp;
     CabinetSimulator cabinet;
+    NamStage namStage;
     juce::dsp::Oversampling<float> oversampling {
         2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
     };
@@ -181,6 +218,7 @@ private:
     std::atomic<float>* const cabBypass = state.getRawParameterValue("cabBypass");
     std::atomic<float>* const wahControl = state.getRawParameterValue("wahPosition");
     std::atomic<float>* const wahEnabled = state.getRawParameterValue("wahEnabled");
+    std::atomic<float>* const stageOrder = state.getRawParameterValue("stageOrder");
     juce::dsp::StateVariableTPTFilter<float> wah;
     juce::SmoothedValue<float> wahPosition;
     juce::SmoothedValue<float> wahMix;

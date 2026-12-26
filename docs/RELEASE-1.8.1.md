@@ -23,4 +23,6 @@ Manuel kontrol: yedi kontrollü Parametric EQ ekleyin, küçük pencerede bütü
 
 VST3 önizlemesi 4× amfi oversampling, host gecikme bildirimi, otomasyon parametreleri ve 425–2200 Hz TPT wah içerir. Amp, Wah ve Cab ekranları Standalone ile aynı Blender renderlarını kullanır. FL Studio'da Plugin Manager üzerinden önizleme klasörünü arama yoluna ekleyip taratın. Mixer'a **MC AMP FX** ekleyin, düşük seviyeli girişle deneyin ve projeyi kaydedip yeniden açın.
 
-Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Standalone oversampling, devre tone stack, NAM, çoklu kabin ve ortak zincir editörü bekliyor.
+VST3 Amp ekranında **Load NAM** ile proje hızına uygun mono bir `.nam` modeli açılabilir. Örneğin 48 kHz model için projenin örnekleme hızı 48 kHz olmalıdır. Farklı hızdaki model için uygulama durum mesajı gösterir. **NAM off** dahili amfiyi geri getirir. Amp, Wah ve Cab kartlarını üst sırada sürükleyerek ses zincirini değiştirin. Sıra ve model yolu FL projesine kaydedilir.
+
+Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Standalone NAM ve oversampling, otomatik NAM örnekleme hızı dönüşümü, devre tone stack, çoklu kabin ve ortak tam pedal zinciri bekliyor.

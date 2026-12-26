@@ -1,24 +1,31 @@
 #pragma once
 
 #include "UI/PedalArt.h"
+#include "UI/GearDragButton.h"
+#include "StageOrder.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <array>
 
 namespace mcamp
 {
-class PluginEditor final : public juce::AudioProcessorEditor
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer,
+                           public juce::DragAndDropTarget, private juce::Timer
 {
 public:
-    PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state)
+    PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state,
+                 std::function<void(const juce::File&)> selectNamIn, std::function<juce::String()> namStatusIn)
         : AudioProcessorEditor(processor),
           ampArt(juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)),
           cabArt(juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)),
-          wahArt(getPedalArt(EffectType::Wah))
+          wahArt(getPedalArt(EffectType::Wah)),
+          selectNam(std::move(selectNamIn)), namStatus(std::move(namStatusIn)),
+          orderParameter(*state.getParameter("stageOrder"))
     {
         for (size_t i = 0; i < stageButtons.size(); ++i)
         {
             auto& button = stageButtons[i];
+            button.dragId = "stage:" + juce::String(static_cast<int>(i));
             button.setRadioGroupId(1);
             button.setClickingTogglesState(true);
             button.onClick = [this, i] { showStage(i); };
@@ -51,6 +58,22 @@ public:
             switchAttachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
                 state, switchIds[i], switches[i]);
         }
+        addAndMakeVisible(loadNam);
+        addAndMakeVisible(clearNam);
+        addAndMakeVisible(namStatusLabel);
+        loadNam.onClick = [this]
+        {
+            chooser = std::make_unique<juce::FileChooser>("NAM", juce::File{}, "*.nam");
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [safe = juce::Component::SafePointer<PluginEditor>(this)](const juce::FileChooser& result)
+                {
+                    if (safe != nullptr && result.getResult() != juce::File{})
+                        safe->selectNam(result.getResult());
+                });
+        };
+        clearNam.onClick = [this] { selectNam({}); };
+        startTimerHz(5);
+        displayOrder = juce::roundToInt(orderParameter.convertFrom0to1(orderParameter.getValue()));
         setResizable(true, true);
         setResizeLimits(630, 380, 1400, 920);
         setSize(760, 510);
@@ -75,11 +98,20 @@ public:
         auto toolbar = area.removeFromTop(34);
         toolbar.removeFromLeft(116);
         input.setBounds(toolbar.removeFromRight(105));
-        for (auto& button : stageButtons)
-            button.setBounds(toolbar.removeFromLeft(82).reduced(2, 0));
+        orderBounds = toolbar.removeFromLeft(246);
+        auto slots = orderBounds;
+        for (const int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
+            stageButtons[static_cast<size_t>(index)].setBounds(slots.removeFromLeft(82).reduced(2, 0));
         area.removeFromTop(8);
         auto controlsRow = area.removeFromBottom(92);
         auto switchesRow = area.removeFromBottom(30);
+        if (stage == 0)
+        {
+            auto namRow = area.removeFromBottom(29);
+            loadNam.setBounds(namRow.removeFromLeft(110).reduced(2, 2));
+            clearNam.setBounds(namRow.removeFromLeft(74).reduced(2, 2));
+            namStatusLabel.setBounds(namRow.reduced(3, 0));
+        }
         stageBounds = area;
         model.setBounds(switchesRow.removeFromLeft(160).reduced(0, 3));
         for (auto& button : switches)
@@ -97,7 +129,49 @@ public:
         }
     }
 
+    bool isInterestedInDragSource(const SourceDetails& details) override
+    {
+        return std::any_of(stageButtons.begin(), stageButtons.end(), [&](const auto& button)
+        {
+            return &button == details.sourceComponent.get();
+        });
+    }
+
+    void itemDropped(const SourceDetails& details) override
+    {
+        if (!orderBounds.contains(details.localPosition) || !isInterestedInDragSource(details))
+            return;
+        const int source = details.description.toString().fromFirstOccurrenceOf(":", false, false).getIntValue();
+        const auto destination = static_cast<size_t>((details.localPosition.x - orderBounds.getX()) / 82);
+        auto order = pluginStageOrders[static_cast<size_t>(displayOrder)];
+        const auto from = std::find(order.begin(), order.end(), source);
+        const auto to = order.begin() + static_cast<ptrdiff_t>(destination);
+        if (from < to)
+            std::rotate(from, from + 1, to + 1);
+        else if (from > to)
+            std::rotate(to, from, from + 1);
+        const auto found = std::find(pluginStageOrders.begin(), pluginStageOrders.end(), order);
+        if (found == pluginStageOrders.end())
+            return;
+        displayOrder = static_cast<int>(std::distance(pluginStageOrders.begin(), found));
+        orderParameter.beginChangeGesture();
+        orderParameter.setValueNotifyingHost(orderParameter.convertTo0to1(static_cast<float>(displayOrder)));
+        orderParameter.endChangeGesture();
+        resized();
+    }
+
 private:
+    void timerCallback() override
+    {
+        namStatusLabel.setText(namStatus(), juce::dontSendNotification);
+        const auto order = juce::roundToInt(orderParameter.convertFrom0to1(orderParameter.getValue()));
+        if (order != displayOrder)
+        {
+            displayOrder = order;
+            resized();
+        }
+    }
+
     void bindChoice(juce::ComboBox& box, juce::AudioProcessorValueTreeState& state, const char* id)
     {
         auto* parameter = static_cast<juce::AudioParameterChoice*>(state.getParameter(id));
@@ -115,6 +189,9 @@ private:
         stage = next;
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
         model.setVisible(stage == 0);
+        loadNam.setVisible(stage == 0);
+        clearNam.setVisible(stage == 0);
+        namStatusLabel.setVisible(stage == 0);
         for (size_t i = 0; i < controls.size(); ++i)
         {
             const bool visible = i < 2 || (stage == 0 && i < 8) || (stage == 1 && i == 8);
@@ -135,7 +212,8 @@ private:
         juce::Slider slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
-    std::array<juce::TextButton, 3> stageButtons { juce::TextButton{"Amp"}, juce::TextButton{"Wah"}, juce::TextButton{"Cab"} };
+    using StageButton = GearDragButton<juce::TextButton>;
+    std::array<StageButton, 3> stageButtons { StageButton{"Amp"}, StageButton{"Wah"}, StageButton{"Cab"} };
     std::array<juce::ToggleButton, 4> switches { juce::ToggleButton{"Amp bypass"}, juce::ToggleButton{"Dynamic amp"},
                                                juce::ToggleButton{"Cab bypass"}, juce::ToggleButton{"Wah active"} };
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> switchAttachments;
@@ -143,7 +221,15 @@ private:
     juce::ComboBox input, model;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> inputAttachment, modelAttachment;
     juce::Image ampArt, cabArt, wahArt;
+    juce::TextButton loadNam { "Load NAM" }, clearNam { "NAM off" };
+    juce::Label namStatusLabel;
+    std::function<void(const juce::File&)> selectNam;
+    std::function<juce::String()> namStatus;
+    std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> stageBounds;
+    juce::Rectangle<int> orderBounds;
+    juce::RangedAudioParameter& orderParameter;
+    int displayOrder = 0;
     size_t stage = 0;
 };
 }

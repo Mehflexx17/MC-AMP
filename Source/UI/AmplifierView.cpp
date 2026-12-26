@@ -1,36 +1,27 @@
 #include "AmplifierView.h"
 #include "LookAndFeel_McAmp.h"
 #include "PedalArt.h"
+#include "GearDragButton.h"
 
 namespace mcamp
 {
 
 namespace
 {
-class GearCardButton : public juce::Button
+class GearCardButton : public GearDragButton<juce::Button>
 {
 public:
     enum class Kind { Amp, Pedal, Cab };
 
     GearCardButton(const juce::String& titleIn, Kind kind, int model, juce::Colour accentIn)
-        : juce::Button(titleIn), accent(accentIn),
+        : GearDragButton<juce::Button>(titleIn), accent(accentIn),
           art(kind == Kind::Amp ? juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)
             : kind == Kind::Cab ? juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)
                                 : getPedalArt(static_cast<EffectType>(model)))
     {
     }
 
-    juce::String dragId;
     bool isChainNode = false;
-
-    void mouseDrag(const juce::MouseEvent& event) override
-    {
-        if (event.getDistanceFromDragStart() < 6 || dragId.isEmpty())
-            return;
-        if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor(this))
-            if (!container->isDragAndDropActive())
-                container->startDragging(dragId, this);
-    }
 
     void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
     {

@@ -34,3 +34,5 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - Standalone üst menüsünde tuner ile giriş ve çıkış metreleri bir araya getirildi. Tam 3D ortak editör bekliyor.
 - Dinamik amfi seçeneği bias hareketi, ara kat filtresi, besleme sag ve çıkış filtresi ekliyor. Eski presetlerde Legacy varsayılanı korunuyor. VST3 amfi yolu 4× oversampling ve host gecikme bildirimi kullanıyor. Standalone oversampling, devre tone stack ve NAM bekliyor.
 - v2 Git ile GitHub'a gönderildi. Kullanıcı FL Studio canlı testini daha sonra kendisi yapacak.
+- VST3 için NeuralAmpModelerCore yükleyicisi, ses thread'i dışındaki model hazırlığı ve geçişli amfi seçimi eklendi. Eşleşen örnekleme hızındaki mono modeller destekleniyor. Model yolu host durumunda saklanıyor.
+- VST3'te Amp/Wah/Cab sırası sürüklenerek değiştirilebiliyor ve host durumuna kaydediliyor. Standalone ile sürükleme bileşeni ortak. Tam pedal kataloğu ve paralel yollar bekliyor.

@@ -10,6 +10,8 @@
 | **Ninja** | >= 1.11 | Apache-2.0 | Hızlı derleme aracı |
 | **Windows ASIO Bridge** | Dahili | GPL-3.0 | Tescilli Steinberg SDK olmadan doğrudan `HKLM\SOFTWARE\ASIO` ve `IASIO` COM arayüzü |
 
+VST3, MIT lisanslı NeuralAmpModelerCore kullanır. CMake motorun sabit commit'ini ve Eigen alt modülünü indirir. Ayrıntılar ve üçüncü taraf lisansları için ilgili paketin `ThirdPartyLicenses` klasörüne bakın.
+
 ## 2. Kurulum ve Derleme
 
 ### Seçenek A: Taşınabilir Clang-CL + MSVC/WinSDK (`build.ps1`)
