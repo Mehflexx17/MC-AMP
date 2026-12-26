@@ -41,7 +41,14 @@ public:
         oversampling.reset();
         amp.prepare(rate * oversampling.getOversamplingFactor(),
                     capacity * static_cast<int>(oversampling.getOversamplingFactor()));
-        cabinet.prepare(rate, capacity);
+        for (size_t i = 0; i < cabinets.size(); ++i)
+        {
+            cabinets[i].selectBuiltinCabinet(static_cast<BuiltinCabinet>(i));
+            cabinets[i].prepare(rate, capacity);
+        }
+        for (auto& channel : mixer)
+            channel.prepare(rate, capacity);
+        dry.setSize(2, capacity);
         pedals.prepare(rate, capacity);
         parallelRig.prepare(rate, capacity, true);
         wah.prepare({rate, static_cast<juce::uint32>(capacity), 2});
@@ -73,6 +80,13 @@ public:
         const bool bypassAmp = ampBypass->load() >= 0.5f;
         amp.setBypassed(bypassAmp);
         amp.setDynamicMode(ampDynamics->load() >= 0.5f);
+        auto& cabinet = cabinets[static_cast<size_t>(juce::jlimit(0, 9, static_cast<int>(cabIndex->load())))];
+        cabinet.setMicModel(static_cast<MicModel>(static_cast<int>(microphone->load())));
+        cabinet.setMicSpeaker(static_cast<int>(speaker->load()));
+        cabinet.setMicAxis(axis->load());
+        cabinet.setMicDistance(distance->load());
+        cabinet.setRoomMix(room->load());
+        cabinet.setLevel(level->load());
         cabinet.setBypassed(cabBypass->load() >= 0.5f);
         wahPosition.setTargetValue(wahControl->load());
         wahMix.setTargetValue(wahEnabled->load());
@@ -101,6 +115,8 @@ public:
             }
             auto block = juce::dsp::AudioBlock<float>(buffer).getSubsetChannelBlock(0, 2)
                                                            .getSubBlock(static_cast<size_t>(start), static_cast<size_t>(count));
+            dry.copyFrom(0, 0, left + start, count);
+            dry.copyFrom(1, 0, right + start, count);
             pedals.process(EffectStage::Input, left + start, right + start, count);
             parallelRig.capture(left + start, right + start, count);
             for (const int stage : order)
@@ -131,7 +147,22 @@ public:
                     }
                 }
                 else
-                    cabinet.process(left + start, right + start, count);
+                {
+                    const bool mixing = !cabinet.isBypassed() && mixActive->load() > 0.5f;
+                    if (mixing)
+                    {
+                        cabinet.processSpeaker(left + start, right + start, count);
+                        mixChannels(cabinet, left + start, right + start, count);
+                    }
+                    else
+                        cabinet.process(left + start, right + start, count);
+                    if (!cabinet.isBypassed())
+                    {
+                        const float balance = pan->load();
+                        juce::FloatVectorOperations::multiply(left + start, 1.0f - juce::jmax(0.0f, balance), count);
+                        juce::FloatVectorOperations::multiply(right + start, 1.0f + juce::jmin(0.0f, balance), count);
+                    }
+                }
             }
             parallelRig.blend(left + start, right + start, count);
             pedals.process(EffectStage::Rack, left + start, right + start, count);
@@ -218,17 +249,118 @@ private:
         addFloat("branchMix", "Parallel B mix", 0, 1, 0.5f);
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"cabBypass", 1}, "Cabinet bypass", false));
         PluginPedalRack::addParameters(layout);
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"cabModel", 1}, "Cabinet A",
+            juce::StringArray{"1x12 Vintage","1x12 Tweed","1x12 Alnico","2x12 Studio","2x12 Boutique",
+                              "2x12 Jazz","4x12 Classic","4x12 Green","4x12 Metal","4x12 Modern"}, 3));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"microphone", 1}, "Microphone",
+            juce::StringArray{"Dynamic 57", "Condenser 414", "Ribbon 121", "Tube 47"}, 0));
+        layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"speaker", 1}, "Speaker", 0, 3, 0));
+        auto continuous = [&](const char* id, const char* label, float lo, float hi, float initial)
+        {
+            layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{id, 1}, label, lo, hi, initial));
+        };
+        continuous("axis", "Axis", 0, 1, 0.25f);
+        continuous("distance", "Distance", 0, 1, 0.15f);
+        continuous("room", "Room", 0, 1, 0.15f);
+        continuous("cabLevel", "Cab level", 0, 1.5f, 1);
+        continuous("cabPan", "Cab pan", -1, 1, 0);
+        layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"mixActive", 1}, "Studio mixer", false));
+        for (int i = 0; i < 5; ++i)
+        {
+            const auto prefix = juce::String("strip") + juce::String(i);
+            const auto title = juce::StringArray{"Main", "Close", "Room L", "Room R", "DI"}[i];
+            layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{prefix + "gain", 1},
+                title + " level", 0.0f, 1.0f, i == 0 ? 0.8f : 0.0f));
+            layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{prefix + "pan", 1},
+                title + " balance", -1.0f, 1.0f, i == 2 ? -0.6f : i == 3 ? 0.6f : 0.0f));
+            for (const auto* field : {"mute", "solo", "invert"})
+                layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{prefix + field, 1},
+                    title + " " + field, false));
+        }
         return layout;
     }
 
+    juce::AudioProcessorValueTreeState state;
     AmplifierEngine amp;
-    CabinetSimulator cabinet;
+    struct Strip
+    {
+        Strip(juce::AudioProcessorValueTreeState& tree, int index)
+        {
+            const auto prefix = juce::String("strip") + juce::String(index);
+            gain = tree.getRawParameterValue(prefix + "gain");
+            balance = tree.getRawParameterValue(prefix + "pan");
+            mute = tree.getRawParameterValue(prefix + "mute");
+            solo = tree.getRawParameterValue(prefix + "solo");
+            invert = tree.getRawParameterValue(prefix + "invert");
+        }
+        std::atomic<float> *gain, *balance, *mute, *solo, *invert;
+        juce::AudioBuffer<float> buffer;
+        CabinetSimulator mic;
+        void prepare(double rate, int size)
+        {
+            buffer.setSize(2, size);
+            mic.prepare(rate, size);
+        }
+    };
+    std::array<Strip, 5> mixer {{{state, 0}, {state, 1}, {state, 2}, {state, 3}, {state, 4}}};
+    juce::AudioBuffer<float> dry;
+    std::atomic<float>* const mixActive = state.getRawParameterValue("mixActive");
+
+    void mixChannels(CabinetSimulator& mainMic, float* left, float* right, int count)
+    {
+        const bool soloing = std::any_of(mixer.begin(), mixer.end(), [](const Strip& strip)
+        {
+            return strip.solo->load() > 0.5f;
+        });
+        for (auto& strip : mixer)
+        {
+            strip.buffer.copyFrom(0, 0, left, count);
+            strip.buffer.copyFrom(1, 0, right, count);
+        }
+        juce::FloatVectorOperations::clear(left, count);
+        juce::FloatVectorOperations::clear(right, count);
+        for (size_t i = 0; i < mixer.size(); ++i)
+        {
+            auto& strip = mixer[i];
+            if (strip.mute->load() > 0.5f || (soloing && strip.solo->load() < 0.5f))
+                continue;
+            if (i == 4)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    strip.buffer.copyFrom(ch, 0, dry, ch, 0, count);
+            }
+            else
+            {
+                auto& mic = i == 0 ? mainMic : strip.mic;
+                if (i != 0)
+                {
+                    mic.setMicModel(static_cast<MicModel>(i));
+                    mic.setMicDistance(i == 1 ? 0.12f : 0.85f);
+                    mic.setRoomMix(i == 1 ? 0.0f : 0.88f);
+                }
+                mic.processMicrophone(strip.buffer.getWritePointer(0), strip.buffer.getWritePointer(1), count);
+            }
+            const float scale = strip.gain->load() * (strip.invert->load() > 0.5f ? -1.0f : 1.0f);
+            const float position = strip.balance->load();
+            juce::FloatVectorOperations::addWithMultiply(left, strip.buffer.getReadPointer(0), scale * (1 - juce::jmax(0.0f, position)), count);
+            juce::FloatVectorOperations::addWithMultiply(right, strip.buffer.getReadPointer(1), scale * (1 + juce::jmin(0.0f, position)), count);
+        }
+    }
+
+    std::array<CabinetSimulator, 10> cabinets;
+    std::atomic<float>* const cabIndex = state.getRawParameterValue("cabModel");
+    std::atomic<float>* const microphone = state.getRawParameterValue("microphone");
+    std::atomic<float>* const speaker = state.getRawParameterValue("speaker");
+    std::atomic<float>* const axis = state.getRawParameterValue("axis");
+    std::atomic<float>* const distance = state.getRawParameterValue("distance");
+    std::atomic<float>* const room = state.getRawParameterValue("room");
+    std::atomic<float>* const level = state.getRawParameterValue("cabLevel");
+    std::atomic<float>* const pan = state.getRawParameterValue("cabPan");
     ParallelRig parallelRig;
     NamStage namStage;
     juce::dsp::Oversampling<float> oversampling {
         2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
     };
-    juce::AudioProcessorValueTreeState state;
     PluginPedalRack pedals { state };
     std::atomic<float>* const inputChoice = state.getRawParameterValue("input");
     std::atomic<float>* const model = state.getRawParameterValue("ampModel");

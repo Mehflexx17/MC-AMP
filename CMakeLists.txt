@@ -87,8 +87,9 @@ foreach(index RANGE 0 17)
     endif()
     list(APPEND MC_AMP_PEDAL_ART "Assets/Blender/pedal_${index}.png")
 endforeach()
+file(GLOB STUDIO_ART CONFIGURE_DEPENDS "Assets/Studio/*.png")
 juce_add_binary_data(MC_AMP_GearArt NAMESPACE GearArt HEADER_NAME GearArt.h
-    SOURCES Assets/Blender/amp.png Assets/Blender/cabinet.png ${MC_AMP_PEDAL_ART})
+    SOURCES ${STUDIO_ART} Assets/Blender/amp.png Assets/Blender/cabinet.png ${MC_AMP_PEDAL_ART})
 
 juce_add_gui_app(MC_AMP
     PRODUCT_NAME "MC AMP"
@@ -169,17 +170,18 @@ juce_add_plugin(MC_AMP_FX
     PLUGIN_MANUFACTURER_CODE McAo
     PLUGIN_CODE McFx
     PRODUCT_NAME "MC AMP FX"
-    FORMATS VST3
+    FORMATS VST3 Standalone
     NEEDS_MIDI_INPUT TRUE
     VST3_CATEGORIES Fx
 )
 target_sources(MC_AMP_FX PRIVATE Source/Plugin/PluginProcessor.cpp)
-target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core MC_AMP_GearArt juce::juce_audio_processors)
+target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core MC_AMP_GearArt juce::juce_audio_processors juce::juce_audio_utils)
 target_include_directories(MC_AMP_FX SYSTEM PRIVATE
     "${mcamp_nam_SOURCE_DIR}/NAM"
     "${mcamp_nam_SOURCE_DIR}/Dependencies/eigen"
     "${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
 target_compile_definitions(MC_AMP_FX PRIVATE NOMINMAX NAM_SAMPLE_FLOAT)
+target_sources(MC_AMP_FX_Standalone PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
 target_sources(MC_AMP_FX_VST3 PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
 target_compile_definitions(MC_AMP_FX PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0)
 

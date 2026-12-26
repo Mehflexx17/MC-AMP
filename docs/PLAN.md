@@ -44,3 +44,10 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - Standalone ve VST3 sinyal bölümü aynı 3D amfi/pedal/kabin kartı ve kablo çizimini kullanır. VST3'ün Standalone ile aynı tam pedal kataloğu ve zincir düzeni bekliyor.
 - VST3 Pedals ekranı 18 efekt türü ve Input/FX Loop/Rack bölgeleri sunuyor. Pedal başına sabit APVTS parametreleri, bir türden tek örnek, sürükleme ile sıra ve bölge değişimi, bypass ve DAW durum kaydı var. Standalone sınırsız pedal örneklerini kendi zincirinde desteklemeye devam ediyor.
 - Standalone ve VST3 aynı NAM yükleyiciyi ve amfi ekranı kontrollerini kullanıyor. Standalone presetleri model yolunu kaydediyor. Örnekleme hızı eşleşmeli. Standalone oversampling ve tam ortak ekipman editörü bekliyor.
+
+## Studio ortak editör
+
+- MC AMP FX Standalone ve VST3 aynı PluginProcessor ve PluginEditor ile derlenir. Klasik MC AMP uygulaması kayıt, yerel presetler, MIDI Learn ve ASIO araçlarını korur.
+- tools/blender/studio.py ile 12 amfi, 10 kabin, dört mikrofon ve bir oda sahnesi üretildi. Geometriler ve prosedürel materyaller proje içinde üretildi. Harici doku kullanılmadı.
+- Amfi ve kabin kartları sağdan sahneye veya alt zincire bırakılabilir. Pedals ekranı üç efekt bölgesini yönetir.
+- Cab ekranında ana mikrofon taşınır. Mixer açıldığında Main, Close, Room L, Room R ve DI için seviye, pan, mute, solo ve polarite ayrı ayarlanır. Ek mikrofon konumları sabittir.

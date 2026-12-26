@@ -6,6 +6,14 @@
 
 namespace mcamp
 {
+inline juce::Image studioImage(const juce::String& prefix, int index)
+{
+    int bytes = 0;
+    const auto key = prefix + juce::String(index) + "_png";
+    const auto* data = GearArt::getNamedResource(key.toRawUTF8(), bytes);
+    return data ? juce::ImageCache::getFromMemory(data, bytes) : juce::Image{};
+}
+
 inline void drawGearCable(juce::Graphics& graphics, juce::Rectangle<float> strip)
 {
     const auto y = strip.getCentreY();
@@ -20,10 +28,16 @@ public:
 
     GearCardButton(const juce::String& titleIn, Kind kind, int model, juce::Colour accentIn)
         : GearDragButton<juce::Button>(titleIn), accent(accentIn),
-          art(kind == Kind::Amp ? juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)
-            : kind == Kind::Cab ? juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)
+          art(kind == Kind::Amp ? studioImage("head", model)
+            : kind == Kind::Cab ? studioImage("box", model)
                                 : getPedalArt(static_cast<EffectType>(model)))
     {
+    }
+
+    void setArt(juce::Image next)
+    {
+        art = next;
+        repaint();
     }
 
     bool isChainNode = false;

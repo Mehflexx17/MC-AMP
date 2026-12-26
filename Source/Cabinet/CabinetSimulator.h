@@ -42,6 +42,8 @@ public:
     void reset();
     void process(float* left, float* right, int numSamples);
 
+    void processSpeaker(float* left, float* right, int numSamples);
+    void processMicrophone(float* left, float* right, int numSamples);
     void selectBuiltinCabinet(BuiltinCabinet cab);
     BuiltinCabinet getSelectedCabinet() const noexcept { return static_cast<BuiltinCabinet>(selectedCab.load(std::memory_order_relaxed)); }
 

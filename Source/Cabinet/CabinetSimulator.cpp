@@ -204,11 +204,20 @@ void CabinetSimulator::process(float* left, float* right, int numSamples)
     if (bypassed.load(std::memory_order_relaxed) || left == nullptr || numSamples <= 0)
         return;
 
+    processSpeaker(left, right, numSamples);
+    processMicrophone(left, right, numSamples);
+}
+
+void CabinetSimulator::processSpeaker(float* left, float* right, int numSamples)
+{
     float* chans[2] = { left, right != nullptr ? right : left };
     juce::dsp::AudioBlock<float> block(chans, right != nullptr ? 2u : 1u, static_cast<size_t>(numSamples));
     juce::dsp::ProcessContextReplacing<float> ctx(block);
     convolution.process(ctx);
+}
 
+void CabinetSimulator::processMicrophone(float* left, float* right, int numSamples)
+{
     updateMicFiltersIfNeeded();
 
     const float lvl = level.load(std::memory_order_relaxed);
