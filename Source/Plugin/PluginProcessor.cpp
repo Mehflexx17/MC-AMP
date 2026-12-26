@@ -1,7 +1,9 @@
+#include "CabinetArray.h"
 #include "Amplifier/AmplifierEngine.h"
 #include "Cabinet/CabinetSimulator.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginEditor.h"
+#include "WahExpression.h"
 #include "NamStage.h"
 #include "PluginPedalRack.h"
 
@@ -56,6 +58,7 @@ public:
         wah.setResonance(5.0f);
         wahPosition.reset(rate, 0.01);
         wahPosition.setCurrentAndTargetValue(wahControl->load());
+        expression.reset(wahPosition.getCurrentValue());
         wahMix.reset(rate, 0.01);
         wahMix.setCurrentAndTargetValue(wahEnabled->load());
         const int latency = juce::roundToInt(oversampling.getLatencyInSamples());
@@ -68,7 +71,12 @@ public:
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
     {
         juce::ScopedNoDenormals noDenormals;
-        midi.clear();
+        if (buffer.getNumChannels() < 2 || capacity <= 0)
+        {
+            buffer.clear();
+            midi.clear();
+            return;
+        }
         const int inputMode = static_cast<int>(inputChoice->load());
         amp.setGain(gain->load());
         amp.setBass(bass->load());
@@ -81,14 +89,16 @@ public:
         amp.setBypassed(bypassAmp);
         amp.setDynamicMode(ampDynamics->load() >= 0.5f);
         auto& cabinet = cabinets[static_cast<size_t>(juce::jlimit(0, 9, static_cast<int>(cabIndex->load())))];
-        cabinet.setMicModel(static_cast<MicModel>(static_cast<int>(microphone->load())));
-        cabinet.setMicSpeaker(static_cast<int>(speaker->load()));
+        const int drivers = CabinetSimulator::speakerCount(cabinet.getSelectedCabinet());
+        cabinet.setMicModel(drivers > 1 ? MicModel::Dynamic57 : static_cast<MicModel>(static_cast<int>(microphone->load())));
         cabinet.setMicAxis(axis->load());
         cabinet.setMicDistance(distance->load());
         cabinet.setRoomMix(room->load());
         cabinet.setLevel(level->load());
         cabinet.setBypassed(cabBypass->load() >= 0.5f);
-        wahPosition.setTargetValue(wahControl->load());
+        if (restoreWah.exchange(false))
+            expression.reset(wahControl->load());
+        expression.beginBlock(wahControl->load(), midi);
         wahMix.setTargetValue(wahEnabled->load());
         parallelRig.setEnabled(branchEnabled->load() >= 0.5f);
         parallelRig.setMix(branchMix->load());
@@ -135,6 +145,7 @@ public:
                 {
                     for (int i = start; i < start + count; ++i)
                     {
+                        wahPosition.setTargetValue(expression.at(i));
                         const float position = wahPosition.getNextValue();
                         const float mix = wahMix.getNextValue();
                         if (mix <= 0.0f)
@@ -148,11 +159,11 @@ public:
                 }
                 else
                 {
-                    const bool mixing = !cabinet.isBypassed() && mixActive->load() > 0.5f;
+                    const bool mixing = !cabinet.isBypassed() && (drivers > 1 || mixActive->load() > 0.5f);
                     if (mixing)
                     {
                         cabinet.processSpeaker(left + start, right + start, count);
-                        mixChannels(cabinet, left + start, right + start, count);
+                        mixChannels(cabinet, drivers, left + start, right + start, count);
                     }
                     else
                         cabinet.process(left + start, right + start, count);
@@ -172,12 +183,14 @@ public:
                 right[i] = juce::jlimit(-1.0f, 1.0f, finite(right[i] * output));
             }
         }
+        liveWah.store(wahPosition.getTargetValue(), std::memory_order_relaxed);
+        midi.clear();
     }
 
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override
     {
-        return new PluginEditor(*this, state, [this](const juce::File& file)
+        return new PluginEditor(*this, state, liveWah, [this](const juce::File& file)
         {
             const auto path = file.getFullPathName();
             state.state.setProperty("namPath", path, nullptr);
@@ -201,6 +214,7 @@ public:
             if (xml->hasTagName(state.state.getType()))
             {
                 state.replaceState(juce::ValueTree::fromXml(*xml));
+                restoreWah.store(true);
                 namStage.select(state.state.getProperty("namPath").toString());
                 parallelRig.getCustomIr().select(state.state.getProperty("branchIrPath").toString());
             }
@@ -270,13 +284,15 @@ private:
             const auto prefix = juce::String("strip") + juce::String(i);
             const auto title = juce::StringArray{"Main", "Close", "Room L", "Room R", "DI"}[i];
             layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{prefix + "gain", 1},
-                title + " level", 0.0f, 1.0f, i == 0 ? 0.8f : 0.0f));
+                title + " level", 0.0f, 1.0f, i == 0 ? 0.6f : i == 1 ? 0.4f : 0.0f));
             layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{prefix + "pan", 1},
                 title + " balance", -1.0f, 1.0f, i == 2 ? -0.6f : i == 3 ? 0.6f : 0.0f));
             for (const auto* field : {"mute", "solo", "invert"})
                 layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{prefix + field, 1},
                     title + " " + field, false));
         }
+        continuous("secondAxis", "Condenser axis", 0, 1, 0.32f);
+        continuous("secondDistance", "Condenser distance", 0, 1, 0.24f);
         return layout;
     }
 
@@ -296,19 +312,22 @@ private:
         std::atomic<float> *gain, *balance, *mute, *solo, *invert;
         juce::AudioBuffer<float> buffer;
         CabinetSimulator mic;
+        CabinetArray array;
         void prepare(double rate, int size)
         {
             buffer.setSize(2, size);
             mic.prepare(rate, size);
+            array.prepare(rate);
         }
     };
     std::array<Strip, 5> mixer {{{state, 0}, {state, 1}, {state, 2}, {state, 3}, {state, 4}}};
     juce::AudioBuffer<float> dry;
     std::atomic<float>* const mixActive = state.getRawParameterValue("mixActive");
 
-    void mixChannels(CabinetSimulator& mainMic, float* left, float* right, int count)
+    void mixChannels(CabinetSimulator& mainMic, int drivers, float* left, float* right, int count)
     {
-        const bool soloing = std::any_of(mixer.begin(), mixer.end(), [](const Strip& strip)
+        const bool manual = mixActive->load() > 0.5f;
+        const bool soloing = manual && std::any_of(mixer.begin(), mixer.end(), [](const Strip& strip)
         {
             return strip.solo->load() > 0.5f;
         });
@@ -322,7 +341,9 @@ private:
         for (size_t i = 0; i < mixer.size(); ++i)
         {
             auto& strip = mixer[i];
-            if (strip.mute->load() > 0.5f || (soloing && strip.solo->load() < 0.5f))
+            if (!manual && i >= 2)
+                continue;
+            if (manual && (strip.mute->load() > 0.5f || (soloing && strip.solo->load() < 0.5f)))
                 continue;
             if (i == 4)
             {
@@ -335,13 +356,19 @@ private:
                 if (i != 0)
                 {
                     mic.setMicModel(static_cast<MicModel>(i));
-                    mic.setMicDistance(i == 1 ? 0.12f : 0.85f);
+                    mic.setMicDistance(i == 1 ? secondDistance->load() : 0.85f);
+                    mic.setMicAxis(i == 1 ? secondAxis->load() : 0.25f);
+                    mic.setLevel(level->load());
                     mic.setRoomMix(i == 1 ? 0.0f : 0.88f);
                 }
+                if (i < 2 && drivers > 1)
+                    strip.array.process(strip.buffer.getWritePointer(0), strip.buffer.getWritePointer(1),
+                                        count, drivers, i == 1, i == 0 ? distance->load() : secondDistance->load());
                 mic.processMicrophone(strip.buffer.getWritePointer(0), strip.buffer.getWritePointer(1), count);
             }
-            const float scale = strip.gain->load() * (strip.invert->load() > 0.5f ? -1.0f : 1.0f);
-            const float position = strip.balance->load();
+            const float scale = manual ? strip.gain->load() * (strip.invert->load() > 0.5f ? -1.0f : 1.0f)
+                                       : (i == 0 ? 0.6f : 0.4f);
+            const float position = manual ? strip.balance->load() : 0.0f;
             juce::FloatVectorOperations::addWithMultiply(left, strip.buffer.getReadPointer(0), scale * (1 - juce::jmax(0.0f, position)), count);
             juce::FloatVectorOperations::addWithMultiply(right, strip.buffer.getReadPointer(1), scale * (1 + juce::jmin(0.0f, position)), count);
         }
@@ -350,7 +377,8 @@ private:
     std::array<CabinetSimulator, 10> cabinets;
     std::atomic<float>* const cabIndex = state.getRawParameterValue("cabModel");
     std::atomic<float>* const microphone = state.getRawParameterValue("microphone");
-    std::atomic<float>* const speaker = state.getRawParameterValue("speaker");
+    std::atomic<float>* const secondAxis = state.getRawParameterValue("secondAxis");
+    std::atomic<float>* const secondDistance = state.getRawParameterValue("secondDistance");
     std::atomic<float>* const axis = state.getRawParameterValue("axis");
     std::atomic<float>* const distance = state.getRawParameterValue("distance");
     std::atomic<float>* const room = state.getRawParameterValue("room");
@@ -383,6 +411,9 @@ private:
     std::atomic<float>* const branchCab = state.getRawParameterValue("branchCab");
     std::atomic<float>* const branchMix = state.getRawParameterValue("branchMix");
     juce::dsp::StateVariableTPTFilter<float> wah;
+    WahExpression expression;
+    std::atomic<bool> restoreWah {false};
+    std::atomic<float> liveWah {0.5f};
     juce::SmoothedValue<float> wahPosition;
     juce::SmoothedValue<float> wahMix;
     int capacity = 1;

@@ -1,3 +1,5 @@
+#include "Plugin/CabinetArray.h"
+#include "Plugin/WahExpression.h"
 #include <juce_core/juce_core.h>
 #include "Amplifier/AmplifierEngine.h"
 #include "Cabinet/CabinetSimulator.h"
@@ -151,6 +153,44 @@ public:
                 expectWithinAbsoluteError(fx->getParameterValue(0), def, 0.001f);
             }
         }
+
+        beginTest("Cabinet sums all drivers across blocks without stereo bleed");
+        for (int drivers : { 2, 4 })
+        {
+            CabinetArray array;
+            array.prepare(sr);
+            std::array<float, 256> l {}, r {};
+            l[0] = 1.0f;
+            array.process(l.data(), r.data(), 8, drivers, false, 0.2f);
+            array.process(l.data()+8, r.data()+8, 248, drivers, false, 0.2f);
+            float sum = 0;
+            int arrivals = 0;
+            for (auto sample : l)
+            {
+                sum += sample;
+                arrivals += sample > 0.0f;
+            }
+            expectEquals(arrivals, drivers == 2 ? 2 : 3);
+            expectWithinAbsoluteError(sum, 1.0f, 0.00001f);
+            expect(std::all_of(r.begin(), r.end(), [](float v) { return v == 0; }));
+        }
+
+        beginTest("Wah CC11 follows sample offsets and yields to host automation");
+        WahExpression expression;
+        juce::MidiBuffer messages;
+        messages.addEvent(juce::MidiMessage::controllerEvent(1, 7, 12), 0);
+        messages.addEvent(juce::MidiMessage::controllerEvent(16, 11, 127), 32);
+        messages.addEvent(juce::MidiMessage::controllerEvent(2, 11, 0), 180);
+        expression.beginBlock(0.5f, messages);
+        expectEquals(expression.at(31), 0.5f);
+        expectEquals(expression.at(32), 1.0f);
+        expectEquals(expression.at(179), 1.0f);
+        expectEquals(expression.at(180), 0.0f);
+        messages.clear();
+        expression.beginBlock(0.5f, messages);
+        expectEquals(expression.at(0), 0.0f);
+        expression.beginBlock(0.75f, messages);
+        expectEquals(expression.at(0), 0.75f);
 
         beginTest("Wah treadle emphasizes opposite ends of the sweep");
         const auto wahResponse = [&](float position, float frequency)

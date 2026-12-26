@@ -28,18 +28,15 @@ public:
         browser.onChange = [this] { refreshBrowserCard(); };
         refreshBrowserCard();
         addAndMakeVisible(browser);
-        placement.addItemList({"Input", "FX Loop", "Rack"}, 1);
-        placement.setSelectedId(1, juce::dontSendNotification);
-        placement.onChange = [this]
+        const char* names[] = {"Input", "FX Loop", "Rack"};
+        for (size_t z = 0; z < tabs.size(); ++z)
         {
-            page = 0;
-            select(-1);
-            resized();
-            repaint();
-        };
-        addAndMakeVisible(placement);
-        previous.onClick = [this] { page = juce::jmax(0, page - 1); resized(); repaint(); };
-        next.onClick = [this] { ++page; resized(); repaint(); };
+            tabs[z].setButtonText(names[z]);
+            tabs[z].onClick = [this, z] { switchZone(z); };
+            addAndMakeVisible(tabs[z]);
+        }
+        previous.onClick = [this] { page = juce::jmax(0, page - 1); resized(); if (firstVisible < lastVisible) select(order[currentZone][firstVisible]); };
+        next.onClick = [this] { ++page; resized(); if (firstVisible < lastVisible) select(order[currentZone][firstVisible]); };
         addAndMakeVisible(previous);
         addAndMakeVisible(next);
         addAndMakeVisible(add);
@@ -50,15 +47,12 @@ public:
             const int type = browser.getSelectedId() - 1;
             if (type < 0)
                 return;
-            const int zone = placement.getSelectedId() - 1;
-            if (read(type, "present") < 0.5f || static_cast<int>(read(type, "zone")) != zone)
-            {
-                write(type, "zone", static_cast<float>(zone));
-                write(type, "rank", static_cast<float>(PluginPedalRack::size - 1));
-            }
-            write(type, "present", 1);
-            select(type);
-            refresh();
+            const auto& list = order[currentZone];
+            auto it = std::find(list.begin(), list.end(), type);
+            if (it == list.end())
+                place(type, currentZone, static_cast<int>(list.size()));
+            else
+                reveal(type, currentZone);
         };
         remove.onClick = [this]
         {
@@ -71,12 +65,16 @@ public:
         };
         startTimerHz(8);
         refresh();
+        size_t initial = 0;
+        while (initial < 2 && order[initial].empty())
+            ++initial;
+        switchZone(order[initial].empty() ? 0 : initial);
     }
 
     void paint(juce::Graphics& g) override
     {
         g.fillAll(Theme::bgBase);
-        const auto board = rows[static_cast<size_t>(placement.getSelectedId() - 1)].toFloat();
+        const auto board = rows[currentZone].toFloat();
         if (!board.isEmpty())
         {
             juce::ColourGradient wood(juce::Colour(0xff483628), board.getTopLeft(),
@@ -87,23 +85,39 @@ public:
             g.drawRoundedRectangle(board.reduced(1), 9, 1);
             drawGearCable(g, board.reduced(20, 0));
         }
-        if (selectedArt.isValid())
+        if (order[currentZone].empty())
         {
-            g.setColour(juce::Colour(0xff222627));
-            g.fillRoundedRectangle(facePanel.toFloat(), 10);
             g.setColour(Theme::textPrimary);
-            g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-            g.drawText(PluginPedalRack::name(selected), facePanel.reduced(14, 4).withHeight(28),
-                       juce::Justification::topLeft);
-            g.drawImage(selectedArt, artBounds.toFloat(), juce::RectanglePlacement::stretchToFit);
+            g.drawText("Drag a pedal here or choose Add", board.translated(0, -22),
+                       juce::Justification::centred);
+        }
+        if (selected < 0)
+            return;
+        g.setColour(juce::Colour(0xff242426));
+        g.fillRoundedRectangle(facePanel.toFloat(), 5);
+        auto list = facePanel.reduced(8, 4);
+        const auto& knobs = controls[static_cast<size_t>(selected)];
+        const int width = list.getWidth() / juce::jmax(1, static_cast<int>(knobs.size()));
+        g.setFont(juce::FontOptions(13.0f));
+        for (const auto& knob : knobs)
+        {
+            auto column = list.removeFromLeft(width);
+            auto& slider = knob->slider;
+            g.setColour(slider.isMouseOverOrDragging() ? Theme::accentOrange : Theme::textPrimary);
+            g.drawFittedText(slider.getName(), column.removeFromTop(22), juce::Justification::centred, 1);
+            g.setColour(juce::Colour(0xffe5ae66));
+            g.drawFittedText(slider.getTextFromValue(slider.getValue()), column, juce::Justification::centred, 1);
         }
     }
 
     void resized() override
     {
+        if (getWidth() < 100 || getHeight() < 100)
+            return;
         auto area = getLocalBounds().reduced(10, 6);
         auto head = area.removeFromTop(42);
-        placement.setBounds(head.removeFromLeft(92).reduced(2, 4));
+        for (auto& tab : tabs)
+            tab.setBounds(head.removeFromLeft(72).reduced(1, 4));
         browser.setBounds(head.removeFromLeft(158).reduced(2, 4));
         browserCard->setBounds(head.removeFromLeft(85));
         add.setBounds(head.removeFromLeft(71).reduced(3, 0));
@@ -111,14 +125,16 @@ public:
         bypass.setBounds(head.removeFromRight(82));
         area.removeFromTop(6);
         rows.fill({});
-        const auto zone = static_cast<size_t>(placement.getSelectedId() - 1);
-        auto board = area.removeFromTop(juce::jlimit(135, 224, area.getHeight() / 2));
+        const auto zone = currentZone;
+        facePanel = area.removeFromBottom(56);
+        auto board = area;
         auto navigation = board.removeFromBottom(26);
         previous.setBounds(navigation.removeFromLeft(42).reduced(2));
         next.setBounds(navigation.removeFromRight(42).reduced(2));
         rows[zone] = board;
         auto content = board.reduced(12, 8);
-        const int perPage = juce::jmax(1, content.getWidth() / 108);
+        perPage = juce::jmax(1, content.getWidth() / 246);
+        const int cardWidth = juce::jmin(content.getHeight() + 24, content.getWidth() / perPage);
         const int count = static_cast<int>(order[zone].size());
         page = juce::jlimit(0, juce::jmax(0, (count - 1) / perPage), page);
         previous.setEnabled(page > 0);
@@ -129,30 +145,27 @@ public:
         lastVisible = juce::jmin(count, firstVisible + perPage);
         for (int i = firstVisible; i < lastVisible; ++i)
         {
-            auto& node = *nodes[static_cast<size_t>(order[zone][static_cast<size_t>(i)])];
-            node.setBounds(content.removeFromLeft(108).reduced(5, 0));
+            const int type = order[zone][static_cast<size_t>(i)];
+            const auto id = static_cast<size_t>(type);
+            auto& node = *nodes[id];
+            node.setBounds(content.removeFromLeft(cardWidth).reduced(3, 0));
             node.setVisible(true);
-        }
-        facePanel = area.withTrimmedTop(8);
-        if (knobs.empty() || !selectedArt.isValid())
-            return;
-
-        juce::RectanglePlacement fit(juce::RectanglePlacement::centred);
-        artBounds = fit.appliedTo(selectedArt.getBounds().toFloat(), facePanel.reduced(10, 2).toFloat()).toNearestInt();
-        const auto& positions = pedalControls[static_cast<size_t>(selected)];
-        for (size_t index = 0; index < knobs.size(); ++index)
-        {
-            auto& knob = *knobs[index];
-            const auto centre = positions[index];
-            const int x = artBounds.getX() + juce::roundToInt(centre.x * artBounds.getWidth());
-            const int y = artBounds.getY() + juce::roundToInt(centre.y * artBounds.getHeight());
-            const int size = juce::jlimit(18, 45, artBounds.getHeight() / (knobs.size() >= 5 ? 10 : 8));
-            const bool treadle = index == 0 && (selected == static_cast<int>(EffectType::Wah)
-                                                || selected == static_cast<int>(EffectType::Volume));
-            if (treadle)
-                knob.slider.setBounds(x - size, y - size, size * 2, size * 2);
-            else
-                knob.slider.setBounds(x - size / 2, y - size / 2, size, size);
+            ensureControls(type);
+            const auto art = getPedalArt(static_cast<EffectType>(type));
+            auto frame = node.getLocalBounds().toFloat().reduced(2).withTrimmedBottom(24).reduced(0, 3);
+            const auto image = juce::RectanglePlacement(juce::RectanglePlacement::centred)
+                .appliedTo(art.getBounds().toFloat(), frame);
+            for (size_t k = 0; k < controls[id].size(); ++k)
+            {
+                const auto centre = pedalControls[id][k];
+                const int x = juce::roundToInt(image.getX() + centre.x * image.getWidth());
+                const int y = juce::roundToInt(image.getY() + centre.y * image.getHeight());
+                const bool treadle = k == 0 && (type == static_cast<int>(EffectType::Volume)
+                                              || type == static_cast<int>(EffectType::Wah));
+                const int size = juce::jlimit(18, 44, int(image.getWidth() / (controls[id].size() >= 5 ? 10 : 8)));
+                const int r = treadle ? size : size / 2;
+                controls[id][k]->slider.setBounds(x-r, y-r, 2*r, 2*r);
+            }
         }
     }
 
@@ -174,12 +187,13 @@ public:
             return;
         for (size_t zone = 0; zone < rows.size(); ++zone)
         {
+            if (tabs[zone].getBounds().contains(details.localPosition))
+            {
+                place(type, zone, static_cast<int>(order[zone].size()));
+                return;
+            }
             if (!rows[zone].contains(details.localPosition))
                 continue;
-            auto edited = order;
-            for (auto& section : edited)
-                section.erase(std::remove(section.begin(), section.end(), type), section.end());
-            auto& destination = edited[zone];
             const auto& original = order[zone];
             auto index = lastVisible;
             for (int i = firstVisible; i < lastVisible; ++i)
@@ -190,23 +204,54 @@ public:
                     break;
                 }
             }
-            const auto source = std::find(original.begin(), original.end(), type);
-            if (source != original.end() && std::distance(original.begin(), source) < index)
-                --index;
-            destination.insert(destination.begin() + juce::jlimit(0, static_cast<int>(destination.size()), index), type);
-            write(type, "zone", static_cast<float>(zone));
-            int rank = 0;
-            for (const auto& section : edited)
-                for (const int entry : section)
-                    write(entry, "rank", static_cast<float>(rank++));
-            write(type, "present", 1);
-            select(type);
-            refresh();
+            place(type, zone, index);
             return;
         }
     }
 
 private:
+    void switchZone(size_t zone)
+    {
+        currentZone = zone;
+        for (size_t z = 0; z < tabs.size(); ++z)
+            tabs[z].setToggleState(zone == z, juce::dontSendNotification);
+        page = 0;
+        resized();
+        select(order[zone].empty() ? -1 : order[zone].front());
+    }
+
+    void reveal(int type, size_t zone)
+    {
+        if (currentZone != zone)
+            switchZone(zone);
+        const auto& list = order[zone];
+        page = static_cast<int>(std::find(list.begin(), list.end(), type) - list.begin()) / perPage;
+        resized();
+        select(type);
+    }
+
+    void place(int type, size_t zone, int index)
+    {
+        auto edited = order;
+        auto& destination = edited[zone];
+        const auto source = std::find(destination.begin(), destination.end(), type);
+        if (source != destination.end() && source - destination.begin() < index)
+            --index;
+        for (auto& section : edited)
+            section.erase(std::remove(section.begin(), section.end(), type), section.end());
+        destination.insert(destination.begin() + juce::jlimit(0, static_cast<int>(destination.size()), index), type);
+        if (read(type, "present") < 0.5f)
+            write(type, "bypass", 0);
+        write(type, "zone", static_cast<float>(zone));
+        int rank = 0;
+        for (const auto& section : edited)
+            for (const int entry : section)
+                write(entry, "rank", static_cast<float>(rank++));
+        write(type, "present", 1);
+        refresh();
+        reveal(type, zone);
+    }
+
     void refreshBrowserCard()
     {
         const int type = juce::jmax(0, browser.getSelectedId() - 1);
@@ -239,12 +284,15 @@ private:
     void timerCallback() override
     {
         if (isShowing())
+        {
             refresh();
+            repaint(facePanel);
+        }
     }
 
     void refresh()
     {
-        if (selected >= 0 && read(selected, "present") < 0.5f)
+        if (selected >= 0 && (read(selected, "present") < 0.5f || static_cast<size_t>(read(selected, "zone")) != currentZone))
             select(-1);
         decltype(order) next;
         std::array<float, PluginPedalRack::size> ranks {};
@@ -275,17 +323,28 @@ private:
     void select(int type)
     {
         selected = type;
-        knobs.clear();
+
         bypassAttachment.reset();
         bypass.setVisible(type >= 0);
         remove.setEnabled(type >= 0);
-        selectedArt = {};
+
         if (type >= 0)
         {
-            const auto effect = createEffectByType(static_cast<EffectType>(type));
-            selectedArt = getPedalArt(effect->getType());
+
             bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
                 state, PluginPedalRack::id(type, "bypass"), bypass);
+        }
+        for (int i = 0; i < PluginPedalRack::size; ++i)
+            nodes[static_cast<size_t>(i)]->setToggleState(i == selected, juce::dontSendNotification);
+        repaint();
+    }
+
+    void ensureControls(int type)
+    {
+        auto& knobs = controls[static_cast<size_t>(type)];
+        if (knobs.empty())
+        {
+            const auto effect = createEffectByType(static_cast<EffectType>(type));
             for (int i = 0; i < effect->getNumParameters(); ++i)
             {
                 const auto& parameter = effect->getParameter(i);
@@ -298,14 +357,16 @@ private:
                 knob->slider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
                 if (parameter.unit.isNotEmpty())
                     knob->slider.setTextValueSuffix(" " + parameter.unit);
-                addAndMakeVisible(knob->slider);
+                nodes[static_cast<size_t>(type)]->addAndMakeVisible(knob->slider);
+                knob->slider.onDragStart = [this, type] { if (type != selected) select(type); };
                 knob->attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
                     state, PluginPedalRack::id(type, parameter.id), knob->slider);
+                knob->slider.setMouseDragSensitivity(160);
+                knob->slider.setDoubleClickReturnValue(true, parameter.defaultVal);
+                knob->slider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
                 knobs.push_back(std::move(knob));
             }
         }
-        resized();
-        repaint();
     }
 
     class FaceLook final : public juce::LookAndFeel_V4
@@ -337,7 +398,10 @@ private:
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
     juce::AudioProcessorValueTreeState& state;
-    juce::ComboBox browser, placement;
+    juce::ComboBox browser;
+    std::array<juce::TextButton, 3> tabs;
+    size_t currentZone = 0;
+    int perPage = 1;
     juce::TextButton previous {"<"}, next {">"};
     int page = 0, firstVisible = 0, lastVisible = 0;
     std::unique_ptr<GearCardButton> browserCard;
@@ -347,10 +411,9 @@ private:
     std::array<std::unique_ptr<GearCardButton>, PluginPedalRack::size> nodes;
     std::array<std::vector<int>, 3> order;
     std::array<juce::Rectangle<int>, 3> rows;
-    juce::Image selectedArt;
-    juce::Rectangle<int> artBounds, facePanel;
+    juce::Rectangle<int> facePanel;
     FaceLook faceLook;
-    std::vector<std::unique_ptr<Knob>> knobs;
+    std::array<std::vector<std::unique_ptr<Knob>>, PluginPedalRack::size> controls;
     int selected = -1;
 };
 }

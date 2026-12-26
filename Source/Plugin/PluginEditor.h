@@ -16,10 +16,10 @@ class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragA
                            public juce::DragAndDropTarget, private juce::Timer
 {
 public:
-    PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state,
+    PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state, const std::atomic<float>& livePosition,
                  std::function<void(const juce::File&)> selectNamIn, std::function<juce::String()> namStatusIn,
                  std::function<void(juce::String)> selectBranchIr, std::function<juce::String()> branchIrStatus)
-        : AudioProcessorEditor(processor), pedalEditor(state), parameters(state),
+        : AudioProcessorEditor(processor), pedalEditor(state), parameters(state), liveWah(livePosition),
           ampArt(juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)),
           cabArt(juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)),
           wahArt(getPedalArt(EffectType::Wah)),
@@ -142,7 +142,7 @@ public:
         }
         addAndMakeVisible(namControls);
         namControls.bind(std::move(selectNamIn), std::move(namStatusIn));
-        startTimerHz(5);
+        startTimerHz(15);
         displayOrder = juce::roundToInt(orderParameter.convertFrom0to1(orderParameter.getValue()));
         setResizable(true, true);
         setResizeLimits(900, 620, 1400, 920);
@@ -151,22 +151,22 @@ public:
         showStage(0);
     }
 
-    ~PluginEditor() override { setLookAndFeel(nullptr); }
+    ~PluginEditor() override { finishGestures(); setLookAndFeel(nullptr); }
 
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(juce::Colour(0xff11191b));
-        g.setColour(juce::Colour(0xff1a292c));
+        g.fillAll(juce::Colour(0xff151517));
+        g.setColour(juce::Colour(0xff262628));
         g.fillRect(railBounds);
         g.fillRoundedRectangle(controlBounds.toFloat(), 10);
         g.fillRoundedRectangle(signalBounds.toFloat(), 10);
-        g.setColour(juce::Colour(0xff82dfc5));
+        g.setColour(juce::Colour(0xffe5ae66));
         g.setFont(juce::FontOptions(19.0f, juce::Font::bold));
-        g.drawText("MC AMP", railBounds.withHeight(58), juce::Justification::centred);
+        g.drawText("MC AMP", railBounds.withWidth(118), juce::Justification::centred);
         g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
         g.drawText("SIGNAL PATH", signalBounds.withTrimmedLeft(14).withWidth(110), juce::Justification::centredLeft);
         g.setColour(juce::Colour(0xffedf4ee));
-        g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
+        g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
         const auto name = pedalEditor.isVisible() ? juce::String("Pedalboard")
                         : stage == 2 ? cabChoice.getText() : stage == 1 ? juce::String("Wah") : model.getText();
         g.drawFittedText(name, titleBounds, juce::Justification::centredLeft, 1);
@@ -188,6 +188,20 @@ public:
             drawCabinet(g, scene);
         else
             g.drawImage(stage == 0 ? ampArt : wahArt, scene.reduced(10), juce::RectanglePlacement::centred);
+        if (stage == 0)
+            drawDials(g);
+        if (stage == 1)
+        {
+            g.setFont(juce::FontOptions(14.0f));
+            auto bar = treadle.withX(treadle.getRight() + 8).withWidth(5).reduced(0, 20);
+            g.setColour(juce::Colours::black.withAlpha(0.65f));
+            g.fillRoundedRectangle(bar, 2);
+            g.setColour(switches[3].getToggleState() ? Theme::accentOrange : Theme::textPrimary);
+            g.fillRoundedRectangle(bar.withTrimmedTop(bar.getHeight() * (1 - shownWah)), 2);
+            g.drawText(juce::String(juce::roundToInt(shownWah * 100)) + " %",
+                       bar.translated(12, 0).withWidth(66), juce::Justification::centredLeft);
+            g.drawText("CC 11", bar.translated(12, 23).withWidth(66), juce::Justification::centredLeft);
+        }
         if (stage == 0 && parallel.enable.getToggleState())
             ParallelControls::drawBranch(g, stageBounds.toFloat().withTrimmedTop(static_cast<float>(stageBounds.getHeight()) - 20.0f).reduced(18.0f, 0.0f));
     }
@@ -195,21 +209,19 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
-        railBounds = area.removeFromLeft(118);
-        auto nav = railBounds.withTrimmedTop(71).reduced(10, 0);
-        for (auto& button : navigation)
-        {
-            button.setBounds(nav.removeFromTop(42));
-            nav.removeFromTop(7);
-        }
-        area = area.reduced(14, 10);
-        auto toolbar = area.removeFromTop(43);
+        railBounds = area.removeFromTop(48);
+        auto toolbar = railBounds.reduced(12, 6);
+        toolbar.removeFromLeft(114);
+        auto nav = toolbar.removeFromRight(392);
+        for (int index : {3, 0, 2, 1})
+            navigation[static_cast<size_t>(index)].setBounds(nav.removeFromLeft(98).reduced(2, 1));
+        area = area.reduced(10, 8);
         input.setBounds(toolbar.removeFromRight(112).reduced(0, 5));
         titleBounds = toolbar.reduced(1, 0);
         pedalsButton.setBounds({});
         area.removeFromTop(8);
-        signalBounds = area.removeFromBottom(72);
-        orderBounds = signalBounds.withTrimmedLeft(122).withSizeKeepingCentre(420, 62);
+        signalBounds = area.removeFromBottom(84);
+        orderBounds = signalBounds.withTrimmedLeft(122).withSizeKeepingCentre(420, 72);
         auto slots = orderBounds;
         for (const int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
             stageButtons[static_cast<size_t>(index)].setBounds(slots.removeFromLeft(140).reduced(6, 0));
@@ -254,10 +266,13 @@ public:
             }
         }
         stageBounds = area;
+        treadle = juce::RectanglePlacement(juce::RectanglePlacement::centred)
+            .appliedTo(wahArt.getBounds().toFloat(), area.toFloat().reduced(10));
         if (stage == 2)
         {
             cabChoice.setBounds(switchesRow.removeFromLeft(170).reduced(2, 2));
             mixButton.setBounds(switchesRow.removeFromRight(88));
+            micChoice.setVisible(driverCount() == 1 && !pedalEditor.isVisible());
             micChoice.setBounds(switchesRow.removeFromLeft(170).reduced(2, 2));
         }
         else
@@ -332,7 +347,11 @@ private:
         micIndex = mic;
         ampArt = studioImage("head", head);
         cabArt = studioImage("box", box);
-        micArt = studioImage("mic", mic);
+        micArt = studioImage("mic", driverCount() > 1 ? 0 : mic);
+        channels[0].title.setText(driverCount() > 1 ? "D57" : "Main", juce::dontSendNotification);
+        channels[1].title.setText("C414", juce::dontSendNotification);
+        if (stage == 2 && !pedalEditor.isVisible())
+            resized();
         stageButtons[0].setArt(ampArt);
         stageButtons[2].setArt(cabArt);
         repaint();
@@ -352,53 +371,200 @@ private:
     {
         g.drawImage(cabArt, scene, juce::RectanglePlacement::centred);
         radius = juce::jmin(scene.getWidth(), scene.getHeight()) * (driverCount() == 1 ? 0.265f : 0.18f);
-        selectedSpeaker = juce::jlimit(0, driverCount() - 1, static_cast<int>(parameters.getRawParameterValue("speaker")->load()));
-        anchor = driver(selectedSpeaker);
-        g.setColour(juce::Colour(0xccefc077));
-        g.drawEllipse(anchor.x - radius, anchor.y - radius, radius * 2, radius * 2, 1.5f);
-        auto point = anchor + juce::Point<float>(static_cast<float>(controls[9].slider.getValue()),
-                                                static_cast<float>(controls[10].slider.getValue())) * radius;
-        const float height = scene.getHeight() * 0.34f;
-        g.setColour(juce::Colours::black);
-        g.drawLine(point.x, point.y, point.x, scene.getBottom(), 4);
-        g.drawImage(micArt, {point.x - height / 4, point.y - height * 0.12f, height / 2, height},
-                    juce::RectanglePlacement::centred);
+        const int mics = driverCount() > 1 ? 2 : 1;
+        for (int i = 0; i < mics; ++i)
+        {
+            const float x = parameters.getRawParameterValue(i == 0 ? "axis" : "secondAxis")->load();
+            const float y = parameters.getRawParameterValue(i == 0 ? "distance" : "secondDistance")->load();
+            const auto point = driver(i) + juce::Point<float>(x, y) * radius;
+            micPoints[i] = point;
+            const float h = scene.getHeight() * 0.38f;
+            g.setColour(juce::Colours::black);
+            g.drawLine(point.x, point.y, point.x, scene.getBottom(), 4);
+            g.drawImage(i == 0 ? micArt : condenserArt,
+                        {point.x - h / 4, point.y - h * 0.12f, h / 2, h}, juce::RectanglePlacement::centred);
+            if (mics == 2)
+            {
+                auto tag = juce::Rectangle<float>(54, 18).withCentre({point.x, point.y - 16});
+                g.setColour(juce::Colour(0xed161618));
+                g.fillRoundedRectangle(tag, 3);
+                g.setColour(juce::Colour(i == 0 ? 0xfff5bd78 : 0xff8ec5ec));
+                g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+                g.drawText(i == 0 ? "D 57" : "C 414", tag, juce::Justification::centred);
+            }
+        }
+        if (mics == 2)
+        {
+            g.setFont(juce::FontOptions(13.0f));
+            g.setColour(Theme::textPrimary);
+            g.drawText("Dynamic  +  Condenser", juce::Rectangle<int>(stageBounds.getX() + 175, stageBounds.getBottom() + 1, 166, 26), juce::Justification::centred);
+        }
+    }
+
+    // Project the Blender dial centres using the orthographic camera in studio.py.
+    juce::Point<float> dialCentre(int index) const
+    {
+        constexpr float widths[] = {5.3f, 5.8f, 5, 4.75f, 5.1f, 5.6f};
+        const auto r = juce::RectanglePlacement(juce::RectanglePlacement::centred)
+            .appliedTo(ampArt.getBounds().toFloat(), stageBounds.toFloat().reduced(10));
+        const int modelId = juce::jmax(0, headIndex);
+        const float x = (index / float(5 + modelId % 4) - 0.5f) * (widths[modelId % 6] - 1.7f);
+        const float z = modelId == 1 || modelId == 4 || modelId == 6 || modelId == 10 ? 0.39f : -0.39f;
+        return r.getCentre() + juce::Point<float>(0.99655f*x - 0.0893f, 0.0136f*x + 0.1755f - 0.9865f*z)
+            * (r.getWidth() / 6.6f);
+    }
+
+    static const char* dialParameter(int i)
+    {
+        constexpr const char* ids[] = {"gain","bass","middle","treble","presence","master","inputGain","outputGain","branchMix"};
+        return ids[i];
+    }
+
+    void drawDials(juce::Graphics& g)
+    {
+        const float size = juce::jlimit(5.0f, 22.0f, dialCentre(1).getDistanceFrom(dialCentre(0)) * 0.21f);
+        for (int i = 0; i < 6 + headIndex % 4; ++i)
+        {
+            const auto c = dialCentre(i);
+            auto* param = parameters.getParameter(dialParameter(i));
+            const float angle = (param->getValue() - 0.5f) * 4.7f;
+            const juce::Point<float> dir(std::sin(angle), -std::cos(angle));
+            g.setColour(juce::Colour(headIndex % 2 ? 0xffe1cfac : 0xff191919));
+            g.fillEllipse(c.x-size, c.y-size, 2*size, 2*size);
+            g.setColour(juce::Colour(headIndex % 2 ? 0xff171719 : 0xffffdfab));
+            g.drawLine({c + dir * (size * 0.25f), c + dir * size}, 2);
+            if (i == activeDial || c.getDistanceFrom(getMouseXYRelative().toFloat()) < 16)
+            {
+                auto tag = juce::Rectangle<float>(126, 22).withCentre({c.x, c.y - size - 16});
+                g.setColour(juce::Colour(0xff171719));
+                g.fillRoundedRectangle(tag, 4);
+                g.setColour(Theme::textPrimary);
+                g.setFont(juce::FontOptions(13.0f));
+                g.drawText(param->getName(14) + "  " + param->getCurrentValueAsText(), tag, juce::Justification::centred);
+            }
+        }
+    }
+
+    void mouseMove(const juce::MouseEvent& event) override
+    {
+        if (stage == 0 && !pedalEditor.isVisible())
+        {
+            bool over = false;
+            for (int i = 0; i < 6 + headIndex % 4; ++i)
+                over |= dialCentre(i).getDistanceFrom(event.position) < 16;
+            setMouseCursor(over ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+            repaint(stageBounds);
+        }
     }
 
     void mouseDown(const juce::MouseEvent& event) override
     {
+        if (stage == 0 && stageBounds.contains(event.getPosition()))
+        {
+            float nearest = 18;
+            for (int i = 0; i < 6 + headIndex % 4; ++i)
+            {
+                const float d = dialCentre(i).getDistanceFrom(event.position);
+                if (d < nearest)
+                {
+                    nearest = d;
+                    activeDial = i;
+                }
+            }
+            if (activeDial >= 0)
+            {
+                dialId = dialParameter(activeDial);
+                auto* param = parameters.getParameter(dialId);
+                dialStart = param->getValue();
+                param->beginChangeGesture();
+            }
+            return;
+        }
+        if (stage == 1 && treadle.contains(event.position))
+        {
+            switches[3].setToggleState(true, juce::sendNotificationSync);
+            parameters.getParameter("wahPosition")->beginChangeGesture();
+            movingWah = true;
+            mouseDrag(event);
+            return;
+        }
         if (stage != 2 || !stageBounds.contains(event.getPosition()) || radius <= 0)
             return;
-        for (int i = 0; i < driverCount(); ++i)
+        float nearest = juce::jmax(26.0f, radius);
+        for (int i = 0; i < (driverCount() > 1 ? 2 : 1); ++i)
         {
-            if (driver(i).getDistanceFrom(event.position) > radius)
-                continue;
-            auto* target = parameters.getParameter("speaker");
-            target->beginChangeGesture();
-            target->setValueNotifyingHost(target->convertTo0to1(static_cast<float>(i)));
-            target->endChangeGesture();
-            anchor = driver(i);
-            movingMic = true;
+            const auto d = micPoints[i].getDistanceFrom(event.position);
+            if (d < nearest)
+            {
+                nearest = d;
+                draggingMic = i;
+            }
+        }
+        if (draggingMic >= 0)
+        {
+            anchor = driver(draggingMic);
+            parameters.getParameter(draggingMic ? "secondAxis" : "axis")->beginChangeGesture();
+            parameters.getParameter(draggingMic ? "secondDistance" : "distance")->beginChangeGesture();
             mouseDrag(event);
-            break;
         }
     }
 
     void mouseDrag(const juce::MouseEvent& event) override
     {
-        if (!movingMic || radius <= 0)
+        if (activeDial >= 0)
+        {
+            const float change = event.getDistanceFromDragStartY() / (event.mods.isShiftDown() ? 800.0f : 160.0f);
+            parameters.getParameter(dialId)->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, dialStart - change));
+            repaint(stageBounds);
+            return;
+        }
+        if (movingWah)
+        {
+            const float y = (event.position.y - treadle.getY()) / juce::jmax(1.0f, treadle.getHeight());
+            shownWah = juce::jlimit(0.0f, 1.0f, (0.85f - y) / 0.7f);
+            parameters.getParameter("wahPosition")->setValueNotifyingHost(shownWah);
+            repaint(stageBounds);
+            return;
+        }
+        if (draggingMic < 0 || radius <= 0)
             return;
         auto delta = (event.position - anchor) / radius;
-        controls[9].slider.setValue(juce::jlimit(0.0f, 1.0f, delta.x), juce::sendNotificationSync);
-        controls[10].slider.setValue(juce::jlimit(0.0f, 1.0f, delta.y), juce::sendNotificationSync);
+        parameters.getParameter(draggingMic ? "secondAxis" : "axis")->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, delta.x));
+        parameters.getParameter(draggingMic ? "secondDistance" : "distance")->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, delta.y));
         repaint(stageBounds);
     }
 
-    void mouseUp(const juce::MouseEvent&) override { movingMic = false; }
+    void mouseUp(const juce::MouseEvent&) override { finishGestures(); }
+
+    void finishGestures()
+    {
+        if (activeDial >= 0)
+            parameters.getParameter(dialId)->endChangeGesture();
+        activeDial = -1;
+        if (draggingMic >= 0)
+        {
+            parameters.getParameter(draggingMic ? "secondAxis" : "axis")->endChangeGesture();
+            parameters.getParameter(draggingMic ? "secondDistance" : "distance")->endChangeGesture();
+        }
+        draggingMic = -1;
+        if (movingWah)
+            parameters.getParameter("wahPosition")->endChangeGesture();
+        movingWah = false;
+    }
 
     void timerCallback() override
     {
+        if (stage == 1 && !movingWah && !pedalEditor.isVisible())
+        {
+            shownWah = liveWah.load(std::memory_order_relaxed);
+            repaint(stageBounds);
+        }
+        if (++slowTick < 3)
+            return;
+        slowTick = 0;
         updateArt();
+        if (stage == 0 && !pedalEditor.isVisible())
+            repaint(stageBounds);
         if (stage == 2 && !pedalEditor.isVisible())
         {
             if (mixPanel.isVisible() != mixButton.getToggleState())
@@ -477,12 +643,12 @@ private:
     public:
         StudioLook() : LookAndFeel_V4(getDarkColourScheme())
         {
-            setColour(juce::TextButton::buttonColourId, juce::Colour(0xff263638));
-            setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff82dfc5));
-            setColour(juce::TextButton::textColourOnId, juce::Colour(0xff102523));
-            setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff253537));
-            setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff82dfc5));
-            setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff435a5b));
+            setColour(juce::TextButton::buttonColourId, juce::Colour(0xff333337));
+            setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffe5ae66));
+            setColour(juce::TextButton::textColourOnId, juce::Colour(0xff191919));
+            setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff202022));
+            setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffe5ae66));
+            setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff48484c));
             setColour(juce::Slider::thumbColourId, juce::Colour(0xffe5efe8));
             setColour(juce::Label::textColourId, juce::Colour(0xffedf4ee));
         }
@@ -534,14 +700,23 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> switchAttachments;
     std::array<Control, 14> controls;
     juce::AudioProcessorValueTreeState& parameters;
+    const std::atomic<float>& liveWah;
     juce::ComboBox input, model, cabChoice, micChoice;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cabAttachment, micAttachment;
     juce::Image roomArt = studioImage("room", 0), micArt;
     int headIndex = -1, boxIndex = -1, micIndex = -1;
-    int selectedSpeaker = 0;
+    juce::Image condenserArt = studioImage("mic", 1);
+    int draggingMic = -1;
+    std::array<juce::Point<float>, 2> micPoints;
+    int activeDial = -1;
+    float dialStart = 0;
+    juce::String dialId;
     juce::Point<float> anchor;
     float radius = 0.0f;
-    bool movingMic = false;
+    bool movingWah = false;
+    juce::Rectangle<float> treadle;
+    int slowTick = 0;
+    float shownWah = 0.5f;
     ParallelControls parallel;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> branchAmp, branchCab;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> branchEnabled;
