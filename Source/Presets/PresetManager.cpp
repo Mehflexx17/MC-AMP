@@ -194,9 +194,11 @@ bool PresetManager::renamePreset(const juce::File& file, const juce::String& new
 
     obj->setProperty("name", newName.trim());
     auto newFile = file.getParentDirectory().getChildFile(sanitizeFileName(newName) + ".mcamp.json");
-    if (newFile != file)
-        file.deleteFile();
-    const bool ok = newFile.replaceWithText(juce::JSON::toString(parsed, false));
+    if (newFile != file && newFile.existsAsFile())
+        return false;
+    bool ok = newFile.replaceWithText(juce::JSON::toString(parsed, false));
+    if (ok && newFile != file)
+        ok = file.deleteFile();
     if (ok) sendChangeMessage();
     return ok;
 }

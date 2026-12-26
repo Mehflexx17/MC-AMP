@@ -81,11 +81,7 @@ MainComponent::MainComponent()
     selectSection(0);
     startTimerHz(25);
 
-    // Check and apply updates silently in background on every launch
-    UpdateChecker::checkAndAutoUpdateInBackground([this](const juce::String& msg)
-    {
-        statusLabel.setText(msg, juce::dontSendNotification);
-    });
+    // Updates are requested explicitly from Settings; never terminate a recording.
 }
 
 MainComponent::~MainComponent()

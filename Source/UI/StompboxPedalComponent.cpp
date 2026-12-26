@@ -60,7 +60,7 @@ StompboxPedalComponent::StompboxPedalComponent(EffectBase& effectIn,
       onMove(std::move(onMoveIn)),
       onRemove(std::move(onRemoveIn))
 {
-    const int numParams = juce::jmin(4, effect.getNumParameters());
+    const int numParams = effect.getNumParameters();
     for (int p = 0; p < numParams; ++p)
     {
         const auto& param = effect.getParameter(p);
@@ -236,16 +236,19 @@ void StompboxPedalComponent::resized()
     }
     else
     {
-        const int rowH = area.getHeight() / 2;
-        auto r1 = area.removeFromTop(rowH);
-        auto r2 = area;
-        const int kw1 = r1.getWidth() / 2;
-        for (int i = 0; i < 2; ++i)
-            placeKnob(r1.removeFromLeft(kw1), knobs[static_cast<size_t>(i)]);
-        const int rem = n - 2;
-        const int kw2 = r2.getWidth() / rem;
-        for (int i = 2; i < n; ++i)
-            placeKnob(r2.removeFromLeft(kw2), knobs[static_cast<size_t>(i)]);
+        const int rows = (n + 1) / 2;
+        const int rowH = area.getHeight() / rows;
+        const int cellW = area.getWidth() / 2;
+        for (int row = 0; row < rows; ++row)
+        {
+            auto rowArea = area.removeFromTop(rowH);
+            for (int col = 0; col < 2; ++col)
+            {
+                const int index = row * 2 + col;
+                if (index < n)
+                    placeKnob(rowArea.removeFromLeft(cellW), knobs[static_cast<size_t>(index)]);
+            }
+        }
     }
 }
 

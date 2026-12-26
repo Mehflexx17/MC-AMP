@@ -12,6 +12,8 @@ namespace mcamp
 {
 
 class AmplifierView : public juce::Component,
+                      public juce::DragAndDropContainer,
+                      public juce::DragAndDropTarget,
                       public juce::ChangeListener,
                       private juce::Timer
 {
@@ -26,6 +28,8 @@ public:
     void resized() override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
+    bool isInterestedInDragSource(const SourceDetails& details) override;
+    void itemDropped(const SourceDetails& details) override;
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
     void refreshFromEngine();
@@ -47,6 +51,7 @@ private:
     StageMode stageMode = StageMode::AmpHead;
     GearTab gearTab = GearTab::Amps;
     juce::Rectangle<float> cab3dStageRect;
+    juce::Rectangle<int> chainDropArea;
 
     // Top-left preset & stage switcher strip inside Studio
     juce::ComboBox presetCombo;

@@ -1,0 +1,28 @@
+# MC AMP v2 planı
+
+Kullanıcı bütün fazları ve GitHub gönderimini onayladı. Çalışma dalı: v2.
+Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
+
+## Kabul ölçütleri
+1. VST3 + Standalone, ortak processor/editor, sabit APVTS kimlikleri, host state ve MIDI; FL Studio testi.
+2. Kilitsiz ses zinciri, arka plan dosya işlemleri, sayısal koruma, 44.1–192 kHz ve değişken blok testleri.
+3. TPT wah, log tarama, smoothing, expression/auto/host kontrolü ve beş konum ölçümü.
+4. Legacy tonları koruyarak yeni amfi/efekt motoru, oversampling, NAM ve çoklu mikrofon.
+5. Blender kaynaklarıyla özgün ekipmanlar, ölçeklenebilir arayüz, tam zincir/preset/mikser iş akışı ve Standalone araçları.
+6. pluginval >=8, FL Studio matrisi, kurulum ve lisans envanteri.
+
+## Kararlar
+- Mevcut kod temel alınacak; eski algoritmalar Legacy olarak korunacak.
+- Eski version=1 presetlerde enum numaraları sürümler arasında değişmiş. Belirsiz dosyalarda kaynak sürümü seçimi gerekli.
+- Host otomasyon kimlikleri zincir sırasından bağımsız kalıcı slotlara bağlanacak.
+- JUCE 8.0.6 yerel lisansı AGPLv3/ticari; BUILD tablosu düzeltilmeli.
+- Plugin içinde ses cihazı, çalar, kayıt ve güncelleyici başlatılmayacak.
+- Geçmeyen veya yapılmayan test başarılı gösterilmeyecek.
+
+## İlerleme
+- ADIM 0 kaynak incelemesi tamamlandı.
+- v2 dalı oluşturuldu. GitHub repo erişimi doğrulandı.
+- Standalone bakım düzeltmeleri derlendi ve mevcut birim testleri geçti.
+- Ekipman tarayıcısından pedalları zincire ekleme, amfi ve kabini değiştirme için sürükle-bırak eklendi. Canlı arayüz testi bekliyor.
+- Zincirdeki ekipmanı sürükleyerek yeniden sıralama, silme ve paralel yollar henüz uygulanmadı.
+- FL Studio, pluginval, NAM, 3D render ve DSP ölçümleri henüz yapılmadı.

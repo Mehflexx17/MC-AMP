@@ -134,8 +134,9 @@ SettingsView::SettingsView(AudioEngine& audioEngineIn)
     {
         updateStatusLabel.setText(tr("settings.checking_updates"), juce::dontSendNotification);
         openReleaseButton.setVisible(false);
-        UpdateChecker::checkForUpdatesAsync([this](const UpdateCheckResult& res)
+        UpdateChecker::checkForUpdatesAsync([this, safeThis = juce::Component::SafePointer<SettingsView>(this)](const UpdateCheckResult& res)
         {
+            if (safeThis == nullptr) return;
             if (!res.success)
             {
                 updateStatusLabel.setColour(juce::Label::textColourId, Theme::meterRed);

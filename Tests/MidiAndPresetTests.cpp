@@ -67,6 +67,18 @@ public:
         expect(pm.duplicatePreset(favs[0].file));
         expectEquals(static_cast<int>(pm.getAllPresets().size()), 20);
 
+        beginTest("Rename preserves presets on name collision");
+        const auto original = favs[0].file;
+        const auto originalText = original.loadFileAsString();
+        expect(!pm.renamePreset(original, "Clean Studio"));
+        expect(original.existsAsFile());
+        expectEquals(original.loadFileAsString(), originalText);
+        expect(pm.renamePreset(original, "Renamed Test Tone"));
+        expect(!original.existsAsFile());
+        const auto renamed = tempDir.getChildFile("Renamed Test Tone.mcamp.json");
+        expect(renamed.existsAsFile());
+        expectEquals(juce::JSON::parse(renamed)["name"].toString(), juce::String("Renamed Test Tone"));
+
         // Corrupt file handling
         auto badFile = tempDir.getChildFile("corrupt.mcamp.json");
         badFile.replaceWithText("{ invalid json !!!");
