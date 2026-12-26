@@ -22,12 +22,43 @@ public:
         addAndMakeVisible(amp);
         addAndMakeVisible(cab);
         addAndMakeVisible(blend);
+        addAndMakeVisible(ir);
+    }
+
+    void bindIr(std::function<void(juce::String)> select, std::function<juce::String()> status)
+    {
+        ir.onClick = [this, select = std::move(select), status = std::move(status)]
+        {
+            juce::PopupMenu menu;
+            menu.addSectionHeader(status());
+            menu.addItem(1, "Load B IR (.wav)");
+            menu.addItem(2, "Clear B IR");
+            menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&ir),
+                [safe = SafePointer<ParallelControls>(this), select](int action)
+                {
+                    if (safe == nullptr)
+                        return;
+                    if (action == 2)
+                        select({});
+                    else if (action == 1)
+                    {
+                        safe->chooser = std::make_unique<juce::FileChooser>("Cabinet B IR", juce::File{}, "*.wav");
+                        safe->chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                            [safe, select](const juce::FileChooser& completed)
+                            {
+                                if (safe != nullptr && completed.getResult() != juce::File{})
+                                    select(completed.getResult().getFullPathName());
+                            });
+                    }
+                });
+        };
     }
 
     void resized() override
     {
         auto row = getLocalBounds();
         enable.setBounds(row.removeFromLeft(42));
+        ir.setBounds(row.removeFromRight(47).reduced(2, 2));
         const int width = row.getWidth() / 3;
         amp.setBounds(row.removeFromLeft(width).reduced(2, 2));
         cab.setBounds(row.removeFromLeft(width).reduced(2, 2));
@@ -62,5 +93,9 @@ public:
     juce::ToggleButton enable { "B" };
     juce::ComboBox amp, cab;
     juce::Slider blend;
+    juce::TextButton ir { "IR B" };
+
+private:
+    std::unique_ptr<juce::FileChooser> chooser;
 };
 }

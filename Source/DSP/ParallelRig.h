@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Amplifier/AmplifierEngine.h"
+#include "ParallelCabinetIr.h"
 #include <juce_dsp/juce_dsp.h>
 
 namespace mcamp
@@ -22,6 +23,8 @@ public:
         sampleRate = rate;
         oversampled = useOversampling;
         scratch.setSize(2, juce::jmax(1, maximumSamples));
+        nativeCab.setSize(2, juce::jmax(1, maximumSamples));
+        customIr.prepare(rate, maximumSamples);
         size_t factor = 1;
         if (oversampled)
         {
@@ -47,6 +50,8 @@ public:
     int getCab() const noexcept { return cabinet.load(std::memory_order_relaxed); }
     AmplifierEngine& getAmp() noexcept { return amp; }
     const AmplifierEngine& getAmp() const noexcept { return amp; }
+    ParallelCabinetIr& getCustomIr() noexcept { return customIr; }
+    const ParallelCabinetIr& getCustomIr() const noexcept { return customIr; }
 
     // Called before the first branch mutates the input, then blend() combines both branches.
     void capture(const float* left, const float* right, int count) noexcept
@@ -92,6 +97,8 @@ public:
                 channel[2].setLowPass(sampleRate, high[voice], 0.82f);
             }
         }
+        auto* nativeL = nativeCab.getWritePointer(0);
+        auto* nativeR = nativeCab.getWritePointer(1);
         for (int i = 0; i < count; ++i)
         {
             float l = bL[i], r = bR[i];
@@ -100,15 +107,24 @@ public:
                 l = filters[0][n].process(l);
                 r = filters[1][n].process(r);
             }
+            nativeL[i] = l;
+            nativeR[i] = r;
+        }
+        customIr.process(juce::dsp::AudioBlock<float>(scratch).getSubBlock(0, static_cast<size_t>(count)),
+                         nativeL, nativeR, count);
+        for (int i = 0; i < count; ++i)
+        {
             const float amount = smoothing.getNextValue();
-            left[i] += (l - left[i]) * amount;
-            right[i] += (r - right[i]) * amount;
+            left[i] += (nativeL[i] - left[i]) * amount;
+            right[i] += (nativeR[i] - right[i]) * amount;
         }
     }
 
 private:
     AmplifierEngine amp;
     juce::AudioBuffer<float> scratch;
+    juce::AudioBuffer<float> nativeCab;
+    ParallelCabinetIr customIr;
     juce::dsp::Oversampling<float> oversampling {
         2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
     };

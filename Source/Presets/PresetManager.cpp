@@ -114,6 +114,7 @@ juce::var PresetManager::buildCurrentStateJson(const juce::String& name, const j
     root->setProperty("parallelMix", branch.getMix());
     root->setProperty("parallelCab", branch.getCab());
     root->setProperty("parallelAmp", static_cast<int>(branch.getAmp().getModel()));
+    root->setProperty("parallelIrPath", branch.getCustomIr().getPath());
     return juce::var(root);
 }
 
@@ -144,6 +145,7 @@ bool PresetManager::applyStateJson(const juce::var& json, juce::String& errorOut
     branch.setMix(root->hasProperty("parallelMix") ? static_cast<float>(root->getProperty("parallelMix")) : 0.5f);
     branch.setCab(root->hasProperty("parallelCab") ? static_cast<int>(root->getProperty("parallelCab")) : 1);
     branch.getAmp().setModel(static_cast<AmpModel>(juce::jlimit(0, 11, static_cast<int>(root->getProperty("parallelAmp")))));
+    branch.getCustomIr().select(root->getProperty("parallelIrPath").toString());
 
     currentPresetName = root->hasProperty("name") ? root->getProperty("name").toString() : "Untitled";
     sendChangeMessage();

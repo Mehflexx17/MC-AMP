@@ -1,72 +1,11 @@
 #include "AmplifierView.h"
 #include "LookAndFeel_McAmp.h"
 #include "PedalArt.h"
-#include "GearDragButton.h"
+#include "GearCardButton.h"
 
 namespace mcamp
 {
 
-namespace
-{
-class GearCardButton : public GearDragButton<juce::Button>
-{
-public:
-    enum class Kind { Amp, Pedal, Cab };
-
-    GearCardButton(const juce::String& titleIn, Kind kind, int model, juce::Colour accentIn)
-        : GearDragButton<juce::Button>(titleIn), accent(accentIn),
-          art(kind == Kind::Amp ? juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)
-            : kind == Kind::Cab ? juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)
-                                : getPedalArt(static_cast<EffectType>(model)))
-    {
-    }
-
-    bool isChainNode = false;
-
-    void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
-    {
-        auto b = getLocalBounds().toFloat().reduced(2.0f);
-
-        // 3D cast shadow
-        if (!isButtonDown)
-        {
-            g.setColour(juce::Colours::black.withAlpha(0.55f));
-            g.fillRoundedRectangle(b.translated(1.5f, 2.5f), 6.0f);
-        }
-        else
-        {
-            b = b.translated(0.0f, 1.0f);
-        }
-
-        // 3D Rack Card Gradient
-        auto topC = getToggleState() ? juce::Colour(0xFF2D333F) : (isMouseOver ? juce::Colour(0xFF242933) : juce::Colour(0xFF191D24));
-        auto botC = juce::Colour(0xFF0E1014);
-        juce::ColourGradient cardGrad(topC, b.getX(), b.getY(), botC, b.getX(), b.getBottom(), false);
-        g.setGradientFill(cardGrad);
-        g.fillRoundedRectangle(b, 6.0f);
-
-        g.setColour(juce::Colours::white.withAlpha(0.12f));
-        g.drawLine(b.getX() + 5.0f, b.getY() + 1.0f, b.getRight() - 5.0f, b.getY() + 1.0f, 1.0f);
-
-        g.setColour(getToggleState() ? Theme::accentOrange : (isMouseOver ? Theme::borderStrong : Theme::borderSubtle));
-        g.drawRoundedRectangle(b, 6.0f, getToggleState() ? 1.8f : 1.0f);
-
-        auto iconArea = b.removeFromTop(isChainNode ? 23.0f : 42.0f).reduced(5.0f, 1.0f);
-        g.drawImage(art, iconArea, juce::RectanglePlacement::centred);
-        g.setColour(accent);
-        g.fillEllipse(b.getX() + 3.0f, b.getY() + 1.0f, 3.0f, 3.0f);
-
-        // Title at bottom
-        g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
-        g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-        g.drawText(getButtonText(), b.reduced(4.0f, 2.0f), juce::Justification::centred, true);
-    }
-
-private:
-    juce::Colour accent;
-    juce::Image art;
-};
-} // namespace
 
 AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetManagerIn)
     : audioEngine(audioEngineIn),
@@ -141,6 +80,8 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     };
     addAndMakeVisible(ampDynamicsBtn);
     addAndMakeVisible(parallelControls);
+    parallelControls.bindIr([this](juce::String path) { audioEngine.getParallelRig().getCustomIr().select(std::move(path)); },
+                            [this] { return audioEngine.getParallelRig().getCustomIr().getStatus(); });
     parallelControls.enable.onClick = [this]
     {
         audioEngine.getParallelRig().setEnabled(parallelControls.enable.getToggleState());
@@ -316,6 +257,8 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     flowCabBtn.onClick = [this] { setStageMode(StageMode::CabinetMixer); setGearTab(GearTab::Cabs); };
     addAndMakeVisible(flowAmpBtn);
     addAndMakeVisible(flowCabBtn);
+    flowAmpBtn.isChainNode = true;
+    flowCabBtn.isChainNode = true;
 
     // Backing Track (MP3/WAV) & WAV Recorder Transport Bar
     loadBackingBtn.onClick = [this]
@@ -1129,11 +1072,9 @@ void AmplifierView::paint(juce::Graphics& g)
     g.setColour(Theme::borderSubtle);
     g.drawRoundedRectangle(flowBox, 8.0f, 1.0f);
 
-    const float cy = flowBox.getCentreY();
     if (audioEngine.getParallelRig().isEnabled())
         ParallelControls::drawBranch(g, flowBox.withTrimmedTop(flowBox.getHeight() - 21.0f).reduced(18.0f, 0.0f));
-    g.setColour(Theme::accentOrange.withAlpha(0.85f));
-    g.drawLine(flowBox.getX() + 18.0f, cy, flowBox.getRight() - 18.0f, cy, 2.5f);
+    drawGearCable(g, flowBox.reduced(18.0f, 0.0f));
 
 
     // Transport / Backing Track / Recording Studio Bar

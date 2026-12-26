@@ -1,7 +1,7 @@
 #pragma once
 
 #include "UI/PedalArt.h"
-#include "UI/GearDragButton.h"
+#include "UI/GearCardButton.h"
 #include "UI/ParallelControls.h"
 #include "StageOrder.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -15,7 +15,8 @@ class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragA
 {
 public:
     PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state,
-                 std::function<void(const juce::File&)> selectNamIn, std::function<juce::String()> namStatusIn)
+                 std::function<void(const juce::File&)> selectNamIn, std::function<juce::String()> namStatusIn,
+                 std::function<void(juce::String)> selectBranchIr, std::function<juce::String()> branchIrStatus)
         : AudioProcessorEditor(processor),
           ampArt(juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)),
           cabArt(juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)),
@@ -26,6 +27,7 @@ public:
         for (size_t i = 0; i < stageButtons.size(); ++i)
         {
             auto& button = stageButtons[i];
+            button.isChainNode = true;
             button.dragId = "stage:" + juce::String(static_cast<int>(i));
             button.setRadioGroupId(1);
             button.setClickingTogglesState(true);
@@ -35,6 +37,7 @@ public:
         bindChoice(input, state, "input");
         bindChoice(model, state, "ampModel");
         addAndMakeVisible(parallel);
+        parallel.bindIr(std::move(selectBranchIr), std::move(branchIrStatus));
         branchAmp = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, "branchAmp", parallel.amp);
         branchCab = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, "branchCab", parallel.cab);
         branchEnabled = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, "branchEnabled", parallel.enable);
@@ -92,6 +95,7 @@ public:
         g.setColour(juce::Colour(0xfff5e7cf));
         g.setFont(juce::FontOptions(18.0f, juce::Font::bold));
         g.drawText("MC AMP", 14, 8, 110, 30, juce::Justification::centredLeft);
+        drawGearCable(g, orderBounds.toFloat());
         g.setColour(juce::Colour(0xff0b1014));
         g.fillRoundedRectangle(stageBounds.toFloat(), 10.0f);
         const auto& render = stage == 0 ? ampArt : stage == 1 ? wahArt : cabArt;
@@ -103,9 +107,9 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced(12);
-        auto toolbar = area.removeFromTop(34);
+        auto toolbar = area.removeFromTop(46);
         toolbar.removeFromLeft(116);
-        input.setBounds(toolbar.removeFromRight(105));
+        input.setBounds(toolbar.removeFromRight(105).reduced(0, 7));
         orderBounds = toolbar.removeFromLeft(246);
         auto slots = orderBounds;
         for (const int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
@@ -227,8 +231,12 @@ private:
         juce::Slider slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
-    using StageButton = GearDragButton<juce::TextButton>;
-    std::array<StageButton, 3> stageButtons { StageButton{"Amp"}, StageButton{"Wah"}, StageButton{"Cab"} };
+    using StageButton = GearCardButton;
+    std::array<StageButton, 3> stageButtons {
+        StageButton{"Amp", StageButton::Kind::Amp, 0, Theme::accentOrange},
+        StageButton{"Wah", StageButton::Kind::Pedal, static_cast<int>(EffectType::Wah), Theme::accentOrange},
+        StageButton{"Cab", StageButton::Kind::Cab, 0, Theme::accentOrange},
+    };
     std::array<juce::ToggleButton, 4> switches { juce::ToggleButton{"Amp bypass"}, juce::ToggleButton{"Dynamic amp"},
                                                juce::ToggleButton{"Cab bypass"}, juce::ToggleButton{"Wah active"} };
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> switchAttachments;

@@ -1,5 +1,6 @@
 #pragma once
 #include "ParallelControls.h"
+#include "GearCardButton.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Audio/AudioEngine.h"
@@ -108,8 +109,8 @@ private:
 
     // Bottom: Visual Signal Chain Routing Strip
     std::vector<std::unique_ptr<juce::Button>> flowPedalButtons;
-    juce::TextButton flowAmpBtn;
-    juce::TextButton flowCabBtn;
+    GearCardButton flowAmpBtn { "Amp", GearCardButton::Kind::Amp, 0, Theme::accentOrange };
+    GearCardButton flowCabBtn { "Cab", GearCardButton::Kind::Cab, 0, Theme::accentOrange };
 
     // Right Sidebar: Gear Browser (Search + Tabs + 2-col visual cards)
     juce::TextEditor gearSearchEditor;

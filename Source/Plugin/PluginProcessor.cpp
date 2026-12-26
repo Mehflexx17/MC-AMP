@@ -145,7 +145,11 @@ public:
             const auto path = file.getFullPathName();
             state.state.setProperty("namPath", path, nullptr);
             namStage.select(path);
-        }, [this] { return namStage.getStatus(); });
+        }, [this] { return namStage.getStatus(); }, [this](juce::String path)
+        {
+            state.state.setProperty("branchIrPath", path, nullptr);
+            parallelRig.getCustomIr().select(std::move(path));
+        }, [this] { return parallelRig.getCustomIr().getStatus(); });
     }
 
     void getStateInformation(juce::MemoryBlock& data) override
@@ -161,6 +165,7 @@ public:
             {
                 state.replaceState(juce::ValueTree::fromXml(*xml));
                 namStage.select(state.state.getProperty("namPath").toString());
+                parallelRig.getCustomIr().select(state.state.getProperty("branchIrPath").toString());
             }
     }
 
