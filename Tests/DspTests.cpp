@@ -93,6 +93,11 @@ public:
             [&] { expectWithinAbsoluteError(sample, 0.15f, 0.001f); sample *= 2.0f; });
         expectWithinAbsoluteError(sample, 0.15f, 0.001f);
 
+        beginTest("Parallel cabinet labels retain the Unicode multiplication sign");
+        const auto cabNames = ParallelRig::cabNames();
+        for (const auto& cabName : cabNames)
+            expectEquals(static_cast<int>(cabName[1]), 0x00d7);
+
         beginTest("Parallel amp and cab provide an independent audible output");
         ParallelRig branch;
         branch.prepare(sr, n, true);

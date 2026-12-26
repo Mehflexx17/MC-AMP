@@ -16,7 +16,12 @@ public:
                 "Classic Rock", "British 80s", "Plexi Lead", "High Gain", "Recto Heavy", "Modern Metal"};
     }
 
-    static juce::StringArray cabNames() { return {"1×12 Open", "2×12 Studio", "4×12 Closed"}; }
+    static juce::StringArray cabNames()
+    {
+        return {juce::String::fromUTF8("1\xC3\x97" "12 Open"),
+                juce::String::fromUTF8("2\xC3\x97" "12 Studio"),
+                juce::String::fromUTF8("4\xC3\x97" "12 Closed")};
+    }
 
     void prepare(double rate, int maximumSamples, bool useOversampling)
     {

@@ -61,7 +61,7 @@ public:
             {
                 auto& button = channel.buttons[j];
                 button.setClickingTogglesState(true);
-                button.setButtonText(juce::StringArray{"M", "S", "Ø"}[j]);
+                button.setButtonText(juce::StringArray{"M", "S", juce::String::fromUTF8("\xC3\x98")}[j]);
                 mixPanel.addAndMakeVisible(button);
                 channel.flags[j] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
                     state, prefix + juce::StringArray{"mute", "solo", "invert"}[j], button);

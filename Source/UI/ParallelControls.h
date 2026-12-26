@@ -14,7 +14,7 @@ public:
         cab.addItemList(ParallelRig::cabNames(), 1);
         amp.setTooltip("Amp B");
         cab.setTooltip("Cab B");
-        blend.setTooltip("A ↔ B");
+        blend.setTooltip(juce::String::fromUTF8("A \xE2\x86\x94 B"));
         blend.setSliderStyle(juce::Slider::LinearHorizontal);
         blend.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         blend.setRange(0.0, 1.0, 0.01);
