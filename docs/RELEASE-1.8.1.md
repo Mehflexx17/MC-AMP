@@ -15,4 +15,6 @@ Değişiklikler:
 
 Manuel kontrol: yedi kontrollü Parametric EQ ekleyin, küçük pencerede bütün kontrollere kaydırarak erişin. Kabinleri dar/geniş pencerede inceleyin. Bir preseti mevcut başka bir presetin adına yeniden adlandırmayı deneyin; iki dosya korunmalıdır.
 
-Henüz doğrulanmayanlar: canlı ses, UI ekran testi, ASIO donanımı, FL Studio. VST3, yeni wah/amp DSP, NAM, Blender arayüzü ve pluginval henüz uygulanmadı.
+VST3 önizlemesinde mevcut amfi ve kabin DSP'si, otomasyon parametreleri ve 425–2200 Hz TPT wah bulunur. FL Studio'da Plugin Manager üzerinden önizleme klasörünü arama yoluna ekleyip taratın. Mixer'a **MC AMP FX** ekleyin, düşük seviyeli girişle deneyin ve projeyi kaydedip yeniden açın. Blender klasörü düzenlenebilir üç örnek model ve renderlarını içerir.
+
+Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Yeni amfi motoru, NAM, çoklu kabin, ortak 3D editör ve zincir içi sürükle-bırak bekliyor.

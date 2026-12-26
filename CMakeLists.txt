@@ -14,6 +14,9 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
 # Add JUCE
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMakeLists.txt")
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND MSVC)
+        include(cmake/JuceClangCompatibility.cmake)
+    endif()
     add_subdirectory(external/JUCE)
 else()
     message(FATAL_ERROR "JUCE not found in external/JUCE. Please clone JUCE 8 into external/JUCE.")
@@ -126,6 +129,20 @@ target_compile_definitions(MC_AMP
 )
 
 # Automated Tests
+juce_add_plugin(MC_AMP_FX
+    COMPANY_NAME "MC AMP Open Source"
+    BUNDLE_ID "org.mcamp.fx"
+    PLUGIN_MANUFACTURER_CODE McAo
+    PLUGIN_CODE McFx
+    PRODUCT_NAME "MC AMP FX"
+    FORMATS VST3
+    NEEDS_MIDI_INPUT TRUE
+    VST3_CATEGORIES Fx
+)
+target_sources(MC_AMP_FX PRIVATE Source/Plugin/PluginProcessor.cpp)
+target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core juce::juce_audio_processors)
+target_compile_definitions(MC_AMP_FX PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0)
+
 enable_testing()
 add_executable(MC_AMP_Tests
     Tests/TestMain.cpp
