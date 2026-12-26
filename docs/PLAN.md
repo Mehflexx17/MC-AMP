@@ -29,3 +29,5 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - Üç Blender renderı Standalone ekipman tarayıcısına gömüldü. Zincir pedal kartları da pedal renderını kullanıyor. Tam ekran ekipman görünümleri bekliyor.
 - FL Studio, pluginval, NAM ve DSP ölçümleri henüz yapılmadı.
 - İlk VST3 hedefi eklendi. Mevcut amfi ve kabin DSP'si, APVTS parametreleri, giriş seçimi, değişken blok ve TPT wah prototipi içeriyor. Tam zincir, MIDI eşleme, NAM ve ortak 3D editör bekliyor.
+- Tek Standalone çıkışına iki kanalın ortalaması gönderiliyor ve bağlı olmayan çıkışlar metreleri beslemiyor. ASIO köprüsü ek PCM biçimlerini destekliyor. Fiziksel FL Studio ASIO çıkışı yeniden denenmeli.
+- Pedalboard kartlarına Blender pedal renderı eklendi. Şu an pedallar ortak gövde renderı kullanıyor.

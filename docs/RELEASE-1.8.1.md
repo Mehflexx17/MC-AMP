@@ -5,6 +5,9 @@ Bu çıktı VST3/v2 teslimi değildir. Tam dönüşümün planı PLAN.md içinde
 Değişiklikler:
 - Tarayıcıdaki pedallar, amfiler ve kabinler sinyal zincirine sürüklenebilir.
 - Standalone zincirindeki görünen pedallar sürüklenerek sıralanabilir. Tarayıcı ve zincir pedal kartları Blender önizlemelerini kullanır.
+- Pedalboard kartları da Blender pedal gövdesini gösterir.
+- Tek çıkışta sağ giriş de duyulabilir. Stereo kanallar tek çıkış için ortalanır.
+- VST3'ün yeni örnekleri girişte Toplam ile açılır. Kayıtlı projelerin seçimi korunur.
 - Pedalların dört parametre sınırı kaldırıldı; küçük pencerelerde dikey kaydırma eklendi.
 - Üç kontrollü pedalda son knob diğerleriyle aynı genişliği kullanır.
 - 2x12/4x12 hoparlörleri kabin genişliğiyle sınırlandı.

@@ -40,6 +40,15 @@ public:
         expect(engine.getOutputLevelL() > 0.35f);
         expect(!engine.isInputClipping());
 
+        beginTest("Right-only input reaches a mono output");
+        std::fill(inL.begin(), inL.end(), 0.0f);
+        float* monoOut[] = { outL.data() };
+        engine.audioDeviceIOCallbackWithContext(inPtrs, 2, monoOut, 1, numSamples, ctx);
+        expectWithinAbsoluteError(outL[0], 0.2f, 0.001f);
+        const float* sparseInputs[] = { nullptr, inR.data() };
+        engine.audioDeviceIOCallbackWithContext(sparseInputs, 2, monoOut, 1, numSamples, ctx);
+        expectWithinAbsoluteError(outL[0], 0.4f, 0.001f);
+
         beginTest("Clipping detection at >= 0.99");
         std::fill(inL.begin(), inL.end(), 1.0f);
         engine.setMasterVolume(1.0f);

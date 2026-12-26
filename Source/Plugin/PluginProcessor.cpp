@@ -127,7 +127,7 @@ private:
                 juce::ParameterID{id, 1}, name, juce::NormalisableRange<float>{low, high, 0.1f}, value));
         };
         layout.add(std::make_unique<juce::AudioParameterChoice>(
-            juce::ParameterID{"input", 1}, "Input channel", juce::StringArray{"Left", "Right", "Sum"}, 0));
+            juce::ParameterID{"input", 1}, "Input channel", juce::StringArray{"Left", "Right", "Sum"}, 2));
         layout.add(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID{"ampModel", 1}, "Amp model",
             juce::StringArray{"Clean", "Twin Jazz", "Blackface Clean", "Crunch", "Blues Tweed",

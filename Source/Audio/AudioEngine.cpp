@@ -398,10 +398,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
     float peakOutR = 0.0f;
 
     const float* inL = (numInputChannels > 0 && inputChannelData != nullptr) ? inputChannelData[0] : nullptr;
-    const float* inR = (numInputChannels > 1 && inputChannelData != nullptr) ? inputChannelData[1] : inL;
+    const float* inR = (numInputChannels > 1 && inputChannelData != nullptr) ? inputChannelData[1] : nullptr;
+    if (inL == nullptr) inL = inR;
+    if (inR == nullptr) inR = inL;
 
     float* outL = (numOutputChannels > 0 && outputChannelData != nullptr) ? outputChannelData[0] : nullptr;
     float* outR = (numOutputChannels > 1 && outputChannelData != nullptr) ? outputChannelData[1] : nullptr;
+    const bool monoOutput = (outL == nullptr) != (outR == nullptr);
 
     const int safeSamples = juce::jmin(numSamples, static_cast<int>(workBufL.size()));
     const bool hasWorkBuffers = (safeSamples == numSamples && !workBufL.empty() && !workBufR.empty());
@@ -423,8 +426,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
         }
         else
         {
-            if (outL != nullptr) outL[i] = juce::jlimit(-1.0f, 1.0f, sL * outGain);
-            if (outR != nullptr) outR[i] = juce::jlimit(-1.0f, 1.0f, sR * outGain);
+            const float mono = (0.5f * sL + 0.5f * sR) * outGain;
+            if (outL != nullptr) outL[i] = juce::jlimit(-1.0f, 1.0f, monoOutput ? mono : sL * outGain);
+            if (outR != nullptr) outR[i] = juce::jlimit(-1.0f, 1.0f, monoOutput ? mono : sR * outGain);
         }
     }
 
@@ -485,13 +489,14 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
             workBufL[static_cast<size_t>(i)] = sL;
             workBufR[static_cast<size_t>(i)] = sR;
 
-            const float absOutL = std::abs(sL);
-            const float absOutR = std::abs(sR);
+            const float mono = 0.5f * sL + 0.5f * sR;
+            const float absOutL = outL == nullptr ? 0.0f : std::abs(monoOutput ? mono : sL);
+            const float absOutR = outR == nullptr ? 0.0f : std::abs(monoOutput ? mono : sR);
             if (absOutL > peakOutL) peakOutL = absOutL;
             if (absOutR > peakOutR) peakOutR = absOutR;
 
-            if (outL != nullptr) outL[i] = sL;
-            if (outR != nullptr) outR[i] = sR;
+            if (outL != nullptr) outL[i] = monoOutput ? mono : sL;
+            if (outR != nullptr) outR[i] = monoOutput ? mono : sR;
         }
 
         // Real-time safe WAV Recording
