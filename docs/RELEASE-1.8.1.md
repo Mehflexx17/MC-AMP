@@ -4,6 +4,7 @@ Bu çıktı VST3/v2 teslimi değildir. Tam dönüşümün planı PLAN.md içinde
 
 Değişiklikler:
 - Tarayıcıdaki pedallar, amfiler ve kabinler sinyal zincirine sürüklenebilir.
+- Standalone zincirindeki görünen pedallar sürüklenerek sıralanabilir. Tarayıcı ve zincir pedal kartları Blender önizlemelerini kullanır.
 - Pedalların dört parametre sınırı kaldırıldı; küçük pencerelerde dikey kaydırma eklendi.
 - Üç kontrollü pedalda son knob diğerleriyle aynı genişliği kullanır.
 - 2x12/4x12 hoparlörleri kabin genişliğiyle sınırlandı.
@@ -17,4 +18,4 @@ Manuel kontrol: yedi kontrollü Parametric EQ ekleyin, küçük pencerede bütü
 
 VST3 önizlemesinde mevcut amfi ve kabin DSP'si, otomasyon parametreleri ve 425–2200 Hz TPT wah bulunur. FL Studio'da Plugin Manager üzerinden önizleme klasörünü arama yoluna ekleyip taratın. Mixer'a **MC AMP FX** ekleyin, düşük seviyeli girişle deneyin ve projeyi kaydedip yeniden açın. Blender klasörü düzenlenebilir üç örnek model ve renderlarını içerir.
 
-Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Yeni amfi motoru, NAM, çoklu kabin, ortak 3D editör ve zincir içi sürükle-bırak bekliyor.
+Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Yeni amfi motoru, NAM, çoklu kabin ve ortak 3D editör bekliyor.

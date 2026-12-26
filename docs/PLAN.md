@@ -24,7 +24,8 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - v2 dalı oluşturuldu. GitHub repo erişimi doğrulandı.
 - Standalone bakım düzeltmeleri derlendi ve mevcut birim testleri geçti.
 - Ekipman tarayıcısından pedalları zincire ekleme, amfi ve kabini değiştirme için sürükle-bırak eklendi. Canlı arayüz testi bekliyor.
-- Zincirdeki ekipmanı sürükleyerek yeniden sıralama, silme ve paralel yollar henüz uygulanmadı.
+- Standalone sinyal zincirinde görünen pedallar sürüklenerek yeniden sıralanabiliyor. Zincir dışına sürükleyerek silme ve paralel yollar bekliyor.
 - Blender için özgün amfi, pedal ve kabin örneklerinin kaynak betiği eklendi. Örnekler ayrı .blend ve şeffaf PNG olarak üretilir.
-- FL Studio, pluginval, NAM ve DSP ölçümleri henüz yapılmadı. Renderlar henüz uygulama arayüzüne bağlanmadı.
+- Üç Blender renderı Standalone ekipman tarayıcısına gömüldü. Zincir pedal kartları da pedal renderını kullanıyor. Tam ekran ekipman görünümleri bekliyor.
+- FL Studio, pluginval, NAM ve DSP ölçümleri henüz yapılmadı.
 - İlk VST3 hedefi eklendi. Mevcut amfi ve kabin DSP'si, APVTS parametreleri, giriş seçimi, değişken blok ve TPT wah prototipi içeriyor. Tam zincir, MIDI eşleme, NAM ve ortak 3D editör bekliyor.

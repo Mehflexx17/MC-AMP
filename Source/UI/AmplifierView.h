@@ -103,7 +103,7 @@ private:
     juce::Label recTimerLabel;
 
     // Bottom: Visual Signal Chain Routing Strip
-    std::vector<std::unique_ptr<juce::TextButton>> flowPedalButtons;
+    std::vector<std::unique_ptr<juce::Button>> flowPedalButtons;
     juce::TextButton flowAmpBtn;
     juce::TextButton flowCabBtn;
 

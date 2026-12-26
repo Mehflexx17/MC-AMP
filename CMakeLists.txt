@@ -80,6 +80,9 @@ if(WIN32)
 endif()
 
 # Standalone GUI Application
+juce_add_binary_data(MC_AMP_GearArt NAMESPACE GearArt HEADER_NAME GearArt.h
+    SOURCES Assets/Blender/amp.png Assets/Blender/pedal.png Assets/Blender/cabinet.png)
+
 juce_add_gui_app(MC_AMP
     PRODUCT_NAME "MC AMP"
     COMPANY_NAME "MC AMP Open Source"
@@ -117,6 +120,7 @@ target_sources(MC_AMP
 target_link_libraries(MC_AMP
     PRIVATE
         MC_AMP_Core
+        MC_AMP_GearArt
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags

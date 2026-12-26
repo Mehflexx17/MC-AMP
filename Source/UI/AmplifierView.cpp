@@ -1,5 +1,6 @@
 #include "AmplifierView.h"
 #include "LookAndFeel_McAmp.h"
+#include "GearArt.h"
 
 namespace mcamp
 {
@@ -17,6 +18,7 @@ public:
     }
 
     juce::String dragId;
+    bool isChainNode = false;
 
     void mouseDrag(const juce::MouseEvent& event) override
     {
@@ -55,44 +57,13 @@ public:
         g.setColour(getToggleState() ? Theme::accentOrange : (isMouseOver ? Theme::borderStrong : Theme::borderSubtle));
         g.drawRoundedRectangle(b, 6.0f, getToggleState() ? 1.8f : 1.0f);
 
-        // 3D Mini hardware icon area (top)
-        auto iconArea = b.removeFromTop(34.0f).reduced(14.0f, 4.0f);
-        if (kind == Kind::Amp)
-        {
-            g.setColour(juce::Colours::black.withAlpha(0.5f));
-            g.fillRoundedRectangle(iconArea.translated(1.0f, 2.0f), 3.0f);
-            g.setColour(juce::Colour(0xFF181B21));
-            g.fillRoundedRectangle(iconArea, 3.0f);
-            g.setColour(accent);
-            g.fillRect(iconArea.removeFromBottom(8.0f).reduced(2.0f, 1.0f));
-            g.setColour(Theme::borderStrong);
-            g.drawRoundedRectangle(b.withHeight(24.0f).withPosition(iconArea.getX(), iconArea.getY() - 16.0f), 0.0f, 0.0f);
-        }
-        else if (kind == Kind::Pedal)
-        {
-            auto ped = iconArea.withSizeKeepingCentre(20.0f, 26.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.55f));
-            g.fillRoundedRectangle(ped.translated(1.5f, 2.0f), 3.0f);
-            juce::ColourGradient pGrad(accent.brighter(0.25f), ped.getX(), ped.getY(),
-                                       accent.darker(0.35f), ped.getRight(), ped.getBottom(), false);
-            g.setGradientFill(pGrad);
-            g.fillRoundedRectangle(ped, 3.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.85f));
-            g.fillEllipse(ped.getCentreX() - 2.0f, ped.getY() + 4.0f, 4.0f, 4.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.45f));
-            g.fillRoundedRectangle(ped.removeFromBottom(8.0f).reduced(3.0f, 2.0f), 1.5f);
-        }
-        else
-        {
-            auto cab = iconArea.withSizeKeepingCentre(25.0f, 25.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.55f));
-            g.fillRoundedRectangle(cab.translated(1.5f, 2.0f), 3.0f);
-            g.setColour(juce::Colour(0xFF1E222A));
-            g.fillRoundedRectangle(cab, 3.0f);
-            g.setColour(accent);
-            g.drawEllipse(cab.reduced(4.0f), 1.5f);
-            g.fillEllipse(cab.reduced(9.0f));
-        }
+        auto iconArea = b.removeFromTop(isChainNode ? 23.0f : 42.0f).reduced(5.0f, 1.0f);
+        const auto image = kind == Kind::Amp ? juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)
+                         : kind == Kind::Cab ? juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)
+                                            : juce::ImageCache::getFromMemory(GearArt::pedal_png, GearArt::pedal_pngSize);
+        g.drawImage(image, iconArea, juce::RectanglePlacement::centred);
+        g.setColour(accent);
+        g.fillEllipse(b.getX() + 3.0f, b.getY() + 1.0f, 3.0f, 3.0f);
 
         // Title at bottom
         g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
@@ -768,7 +739,9 @@ void AmplifierView::rebuildSignalFlow()
     for (int i = 0; i < n; ++i)
     {
         auto* fx = chain.getEffect(i);
-        auto btn = std::make_unique<juce::TextButton>(tr(fx->getNameKey()));
+        auto btn = std::make_unique<GearCardButton>(tr(fx->getNameKey()), GearCardButton::Kind::Pedal, Theme::accentOrange);
+        btn->isChainNode = true;
+        btn->dragId = "chain:" + juce::String(i);
         btn->setToggleState(!fx->isBypassed(), juce::dontSendNotification);
         btn->onClick = [this, i]
         {
@@ -1311,6 +1284,27 @@ void AmplifierView::itemDropped(const SourceDetails& details)
 
     const auto id = details.description.toString();
     const int model = id.fromFirstOccurrenceOf(":", false, false).getIntValue();
+    if (id.startsWith("chain:"))
+    {
+        auto& chain = audioEngine.getEffectsChain();
+        int boundary = 0;
+        for (const auto& button : flowPedalButtons)
+        {
+            if (button->getBounds().isEmpty() || details.localPosition.x < button->getBounds().getCentreX())
+                break;
+            ++boundary;
+        }
+        if (details.localPosition.x >= flowAmpBtn.getX())
+            boundary = chain.getNumEffects();
+        const int destination = boundary > model ? boundary - 1 : boundary;
+        if (chain.moveEffect(model, destination))
+        {
+            selectedChainIndex = destination;
+            rebuildPedalboard();
+            rebuildSignalFlow();
+        }
+        return;
+    }
     switch (static_cast<GearCardButton::Kind>(id.getIntValue()))
     {
         case GearCardButton::Kind::Amp:
