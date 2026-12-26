@@ -2,6 +2,7 @@
 
 #include "PluginPedalRack.h"
 #include "UI/GearCardButton.h"
+#include "UI/PedalControls.h"
 #include <algorithm>
 
 namespace mcamp
@@ -88,12 +89,13 @@ public:
         }
         if (selectedArt.isValid())
         {
-            g.setColour(juce::Colour(0xff252421));
-            g.fillRoundedRectangle(artBounds.toFloat(), 10);
+            g.setColour(juce::Colour(0xff222627));
+            g.fillRoundedRectangle(facePanel.toFloat(), 10);
             g.setColour(Theme::textPrimary);
             g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-            g.drawText(PluginPedalRack::name(selected), artBounds.withHeight(34), juce::Justification::centred);
-            g.drawImage(selectedArt, artBounds.withTrimmedTop(34).reduced(8).toFloat(), juce::RectanglePlacement::centred);
+            g.drawText(PluginPedalRack::name(selected), facePanel.reduced(14, 4).withHeight(28),
+                       juce::Justification::topLeft);
+            g.drawImage(selectedArt, artBounds.toFloat(), juce::RectanglePlacement::stretchToFit);
         }
     }
 
@@ -131,26 +133,26 @@ public:
             node.setBounds(content.removeFromLeft(108).reduced(5, 0));
             node.setVisible(true);
         }
-        area.removeFromTop(12);
-        artBounds = area.removeFromLeft(juce::jmin(280, area.getWidth() / 3)).reduced(4);
-        area.removeFromLeft(12);
-        if (knobs.empty())
+        facePanel = area.withTrimmedTop(8);
+        if (knobs.empty() || !selectedArt.isValid())
             return;
-        const int knobCount = static_cast<int>(knobs.size());
-        const int columns = juce::jmax(1, juce::jmin(knobCount, area.getWidth() / 105));
-        const int rowCount = (knobCount + columns - 1) / columns;
-        const int cellWidth = juce::jmin(130, area.getWidth() / columns);
-        const int cellHeight = juce::jmin(126, area.getHeight() / rowCount);
-        const auto grid = area.withSizeKeepingCentre(columns * cellWidth, rowCount * cellHeight);
-        int index = 0;
-        for (auto& knob : knobs)
+
+        juce::RectanglePlacement fit(juce::RectanglePlacement::centred);
+        artBounds = fit.appliedTo(selectedArt.getBounds().toFloat(), facePanel.reduced(10, 2).toFloat()).toNearestInt();
+        const auto& positions = pedalControls[static_cast<size_t>(selected)];
+        for (size_t index = 0; index < knobs.size(); ++index)
         {
-            auto cell = juce::Rectangle<int>(grid.getX() + (index % columns) * cellWidth,
-                                             grid.getY() + (index / columns) * cellHeight,
-                                             cellWidth, cellHeight).reduced(6, 2);
-            ++index;
-            knob->title.setBounds(cell.removeFromTop(20));
-            knob->slider.setBounds(cell);
+            auto& knob = *knobs[index];
+            const auto centre = positions[index];
+            const int x = artBounds.getX() + juce::roundToInt(centre.x * artBounds.getWidth());
+            const int y = artBounds.getY() + juce::roundToInt(centre.y * artBounds.getHeight());
+            const int size = juce::jlimit(18, 45, artBounds.getHeight() / (knobs.size() >= 5 ? 10 : 8));
+            const bool treadle = index == 0 && (selected == static_cast<int>(EffectType::Wah)
+                                                || selected == static_cast<int>(EffectType::Volume));
+            if (treadle)
+                knob.slider.setBounds(x - size, y - size, size * 2, size * 2);
+            else
+                knob.slider.setBounds(x - size / 2, y - size / 2, size, size);
         }
     }
 
@@ -288,13 +290,14 @@ private:
             {
                 const auto& parameter = effect->getParameter(i);
                 auto knob = std::make_unique<Knob>();
-                knob->title.setText(parameter.label, juce::dontSendNotification);
-                knob->title.setJustificationType(juce::Justification::centred);
+                knob->slider.setName(parameter.label);
+                knob->slider.setTooltip(parameter.label);
+                knob->slider.setPopupDisplayEnabled(true, true, this);
+                knob->slider.setLookAndFeel(&faceLook);
                 knob->slider.setSliderStyle(juce::Slider::RotaryVerticalDrag);
-                knob->slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 80, 20);
+                knob->slider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
                 if (parameter.unit.isNotEmpty())
                     knob->slider.setTextValueSuffix(" " + parameter.unit);
-                addAndMakeVisible(knob->title);
                 addAndMakeVisible(knob->slider);
                 knob->attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
                     state, PluginPedalRack::id(type, parameter.id), knob->slider);
@@ -305,9 +308,31 @@ private:
         repaint();
     }
 
+    class FaceLook final : public juce::LookAndFeel_V4
+    {
+    public:
+        void drawRotarySlider(juce::Graphics& graphics, int x, int y, int width, int height,
+                              float value, float start, float end, juce::Slider& slider) override
+        {
+            const auto bounds = juce::Rectangle<float>(static_cast<float>(x), static_cast<float>(y),
+                                                        static_cast<float>(width), static_cast<float>(height));
+            const auto centre = bounds.getCentre();
+            const float radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.31f;
+            const float angle = start + value * (end - start);
+            const juce::Point<float> direction {std::sin(angle), -std::cos(angle)};
+            if (slider.isMouseOverOrDragging() || slider.hasKeyboardFocus(false))
+            {
+                graphics.setColour(juce::Colour(0xb482dfc5));
+                graphics.drawEllipse(bounds.reduced(2), 1);
+            }
+            graphics.setColour(juce::Colour(0xffa4f2d9));
+            graphics.drawLine({centre + direction * (radius * 0.48f), centre + direction * radius}, 2.0f);
+        }
+    };
+
     struct Knob
     {
-        juce::Label title;
+        ~Knob() { slider.setLookAndFeel(nullptr); }
         juce::Slider slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
@@ -323,7 +348,8 @@ private:
     std::array<std::vector<int>, 3> order;
     std::array<juce::Rectangle<int>, 3> rows;
     juce::Image selectedArt;
-    juce::Rectangle<int> artBounds;
+    juce::Rectangle<int> artBounds, facePanel;
+    FaceLook faceLook;
     std::vector<std::unique_ptr<Knob>> knobs;
     int selected = -1;
 };
