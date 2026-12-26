@@ -86,6 +86,15 @@ juce_add_gui_app(MC_AMP
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mca_icon.png"
 )
 
+if(WIN32)
+    # JUCE's resource rule does not depend on its version metadata input.
+    # Refresh the generated resource when CMake configures the application.
+    get_target_property(mcamp_info MC_AMP JUCE_INFO_FILE)
+    get_target_property(mcamp_generated MC_AMP JUCE_GENERATED_SOURCES_DIRECTORY)
+    add_custom_command(OUTPUT "${mcamp_generated}/MC_AMP_resources.rc"
+        APPEND DEPENDS "${mcamp_info}")
+endif()
+
 target_sources(MC_AMP
     PRIVATE
         Source/Application/Main.cpp
