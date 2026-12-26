@@ -14,6 +14,8 @@
 namespace mcamp
 {
 
+class NamStage;
+
 class AudioEngine : public juce::AudioIODeviceCallback,
                     public juce::ChangeListener
 {
@@ -29,6 +31,9 @@ public:
 
     AmplifierEngine& getAmplifier() noexcept { return amplifier; }
     const AmplifierEngine& getAmplifier() const noexcept { return amplifier; }
+    void selectNam(juce::String path);
+    juce::String getNamPath() const;
+    juce::String getNamStatus() const;
 
     CabinetSimulator& getCabinet() noexcept { return cabinet; }
     const CabinetSimulator& getCabinet() const noexcept { return cabinet; }
@@ -114,6 +119,7 @@ private:
     juce::AudioDeviceManager deviceManager;
 
     AmplifierEngine amplifier;
+    std::unique_ptr<NamStage> namStage;
     CabinetSimulator cabinet;
     ParallelRig parallelRig;
     EffectsChain effectsChain;

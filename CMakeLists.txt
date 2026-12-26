@@ -155,6 +155,10 @@ target_include_directories(MC_AMP_NAM SYSTEM PUBLIC
     "${mcamp_nam_SOURCE_DIR}/Dependencies/eigen"
     "${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
 target_compile_definitions(MC_AMP_NAM PUBLIC NOMINMAX NAM_SAMPLE_FLOAT)
+set_source_files_properties(Source/Audio/AudioEngine.cpp PROPERTIES
+    COMPILE_DEFINITIONS "NOMINMAX;NAM_SAMPLE_FLOAT"
+    INCLUDE_DIRECTORIES "${mcamp_nam_SOURCE_DIR}/NAM;${mcamp_nam_SOURCE_DIR}/Dependencies/eigen;${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
+target_sources(MC_AMP PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
 if(MSVC)
     target_compile_options(MC_AMP_NAM PRIVATE /EHsc)
 endif()

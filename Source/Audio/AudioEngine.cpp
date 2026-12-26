@@ -2,21 +2,38 @@
 #include "AsioBridge.h"
 #include "Settings/AppSettings.h"
 #include "Localization/LocalizationManager.h"
+#include "Plugin/NamStage.h"
 #include <cmath>
 
 namespace mcamp
 {
 
-AudioEngine::AudioEngine()
+AudioEngine::AudioEngine() : namStage(std::make_unique<NamStage>())
 {
     workBufL.assign(4096, 0.0f);
     workBufR.assign(4096, 0.0f);
+    namStage->prepare(48000.0, static_cast<int>(workBufL.size()), 0);
     parallelRig.prepare(48000.0, 4096, false);
 }
 
 AudioEngine::~AudioEngine()
 {
     shutdown();
+}
+
+void AudioEngine::selectNam(juce::String path)
+{
+    namStage->select(std::move(path));
+}
+
+juce::String AudioEngine::getNamPath() const
+{
+    return namStage->getPath();
+}
+
+juce::String AudioEngine::getNamStatus() const
+{
+    return namStage->getStatus();
 }
 
 void AudioEngine::initialise()
@@ -354,6 +371,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 
         effectsChain.prepare(sr, bs);
         amplifier.prepare(sr, bs);
+        namStage->prepare(sr, static_cast<int>(maxWork), 0);
         cabinet.prepare(sr, bs);
         parallelRig.prepare(sr, static_cast<int>(workBufL.size()), false);
         tuner.prepare(sr);
@@ -440,7 +458,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
         auto* left = workBufL.data();
         auto* right = workBufR.data();
         effectsChain.processRig(left, right, numSamples,
-            [&] { parallelRig.capture(left, right, numSamples); amplifier.process(left, right, numSamples); },
+            [&]
+            {
+                parallelRig.capture(left, right, numSamples);
+                namStage->captureStereoInput(left, right, numSamples);
+                amplifier.process(left, right, numSamples);
+                namStage->blend(left, right, numSamples, amplifier.isBypassed());
+            },
             [&] { cabinet.process(left, right, numSamples); parallelRig.blend(left, right, numSamples); });
 
         for (int i = 0; i < numSamples; ++i)

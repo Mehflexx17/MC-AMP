@@ -79,6 +79,9 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
         audioEngine.getAmplifier().setDynamicMode(ampDynamicsBtn.getToggleState());
     };
     addAndMakeVisible(ampDynamicsBtn);
+    addAndMakeVisible(namControls);
+    namControls.bind([this](const juce::File& file) { audioEngine.selectNam(file.getFullPathName()); },
+                     [this] { return audioEngine.getNamStatus(); });
     addAndMakeVisible(parallelControls);
     parallelControls.bindIr([this](juce::String path) { audioEngine.getParallelRig().getCustomIr().select(std::move(path)); },
                             [this] { return audioEngine.getParallelRig().getCustomIr().getStatus(); });
@@ -387,6 +390,9 @@ AmplifierView::~AmplifierView()
 
 void AmplifierView::timerCallback()
 {
+    if (namControls.isShowing())
+        namControls.refresh();
+
     if (stageMode == StageMode::Tuner)
     {
         audioEngine.getTuner().updatePitch();
@@ -452,6 +458,7 @@ void AmplifierView::setStageMode(StageMode mode)
     ampBypassBtn.setVisible(isAmp);
     ampDynamicsBtn.setVisible(isAmp);
     parallelControls.setVisible(isAmp);
+    namControls.setVisible(isAmp);
     for (auto& k : ampKnobs)
     {
         k.label.setVisible(isAmp);
@@ -1181,6 +1188,8 @@ void AmplifierView::resized()
         topSwitch.removeFromRight(8);
         ampDynamicsBtn.setBounds(topSwitch.removeFromRight(106));
         parallelControls.setBounds(topSwitch.withSizeKeepingCentre(juce::jmin(405, topSwitch.getWidth()), topSwitch.getHeight()));
+        auto namRow = head.removeFromTop(28);
+        namControls.setBounds(namRow.withSizeKeepingCentre(juce::jmin(440, namRow.getWidth()), namRow.getHeight()));
 
         head.removeFromTop(head.getHeight() * 0.45f);
         auto plate = head.reduced(56, 4);

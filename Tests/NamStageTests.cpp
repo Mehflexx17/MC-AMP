@@ -46,6 +46,15 @@ public:
         expectWithinAbsoluteError(left.back(), 0.125f, 0.001f);
         expectWithinAbsoluteError(right.back(), 0.125f, 0.001f);
 
+        std::array<float, 64> stereoRight;
+        stereoRight.fill(0.75f);
+        left.fill(0.0f);
+        right.fill(0.0f);
+        stage.captureStereoInput(input.data(), stereoRight.data(), 64);
+        stage.blend(left.data(), right.data(), 64);
+        expectWithinAbsoluteError(left.back(), 0.25f, 0.001f);
+        expectWithinAbsoluteError(right.back(), 0.25f, 0.001f);
+
         stage.prepare(44100.0, 64, 0);
         expect(waitFor("requires 48000 Hz"), stage.getStatus());
         left.fill(0.0f);

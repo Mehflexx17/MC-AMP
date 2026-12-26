@@ -55,9 +55,21 @@ public:
         return status;
     }
 
+    juce::String getPath()
+    {
+        const juce::ScopedLock lock(requestLock);
+        return selectedPath;
+    }
+
     void captureInput(const float* mono, int samples) noexcept
     {
         std::copy_n(mono, samples, input.data());
+    }
+
+    void captureStereoInput(const float* left, const float* right, int samples) noexcept
+    {
+        for (int i = 0; i < samples; ++i)
+            input[static_cast<size_t>(i)] = 0.5f * left[i] + 0.5f * right[i];
     }
 
     void blend(float* left, float* right, int samples, bool bypassed = false) noexcept

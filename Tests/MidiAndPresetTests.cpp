@@ -104,6 +104,18 @@ public:
         expectWithinAbsoluteError(branch.getMix(), 0.65f, 0.001f);
         expect(branch.getAmp().getModel() == AmpModel::British80s);
 
+        beginTest("Restore the Standalone NAM path from a preset and clear it for older presets");
+        const auto modelPath = tempDir.getChildFile("Cabless capture.nam").getFullPathName();
+        engine.selectNam(modelPath);
+        expect(pm.savePreset("NAM test", "Custom"));
+        engine.selectNam({});
+        expect(pm.loadPreset(tempDir.getChildFile("NAM test.mcamp.json"), err));
+        expectEquals(engine.getNamPath(), modelPath);
+        const auto oldPreset = tempDir.getChildFile("Legacy no NAM.mcamp.json");
+        expect(oldPreset.replaceWithText(R"({"version":1,"name":"Legacy no NAM"})"));
+        expect(pm.loadPreset(oldPreset, err));
+        expect(engine.getNamPath().isEmpty());
+
         tempDir.deleteRecursively();
     }
 };

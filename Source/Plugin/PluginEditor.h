@@ -3,6 +3,7 @@
 #include "UI/PedalArt.h"
 #include "UI/GearCardButton.h"
 #include "UI/ParallelControls.h"
+#include "UI/NamControls.h"
 #include "PluginPedalEditor.h"
 #include "StageOrder.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -22,7 +23,6 @@ public:
           ampArt(juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)),
           cabArt(juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)),
           wahArt(getPedalArt(EffectType::Wah)),
-          selectNam(std::move(selectNamIn)), namStatus(std::move(namStatusIn)),
           orderParameter(*state.getParameter("stageOrder"))
     {
         for (size_t i = 0; i < stageButtons.size(); ++i)
@@ -79,20 +79,8 @@ public:
             switchAttachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
                 state, switchIds[i], switches[i]);
         }
-        addAndMakeVisible(loadNam);
-        addAndMakeVisible(clearNam);
-        addAndMakeVisible(namStatusLabel);
-        loadNam.onClick = [this]
-        {
-            chooser = std::make_unique<juce::FileChooser>("NAM", juce::File{}, "*.nam");
-            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                [safe = juce::Component::SafePointer<PluginEditor>(this)](const juce::FileChooser& result)
-                {
-                    if (safe != nullptr && result.getResult() != juce::File{})
-                        safe->selectNam(result.getResult());
-                });
-        };
-        clearNam.onClick = [this] { selectNam({}); };
+        addAndMakeVisible(namControls);
+        namControls.bind(std::move(selectNamIn), std::move(namStatusIn));
         startTimerHz(5);
         displayOrder = juce::roundToInt(orderParameter.convertFrom0to1(orderParameter.getValue()));
         setResizable(true, true);
@@ -134,10 +122,7 @@ public:
         if (stage == 0)
         {
             parallel.setBounds(area.removeFromBottom(30).removeFromLeft(440));
-            auto namRow = area.removeFromBottom(29);
-            loadNam.setBounds(namRow.removeFromLeft(110).reduced(2, 2));
-            clearNam.setBounds(namRow.removeFromLeft(74).reduced(2, 2));
-            namStatusLabel.setBounds(namRow.reduced(3, 0));
+            namControls.setBounds(area.removeFromBottom(29));
         }
         stageBounds = area;
         model.setBounds(switchesRow.removeFromLeft(160).reduced(0, 3));
@@ -190,7 +175,8 @@ public:
 private:
     void timerCallback() override
     {
-        namStatusLabel.setText(namStatus(), juce::dontSendNotification);
+        if (namControls.isShowing())
+            namControls.refresh();
         if (showingParallel != parallel.enable.getToggleState())
         {
             showingParallel = parallel.enable.getToggleState();
@@ -223,9 +209,7 @@ private:
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
         model.setVisible(stage == 0);
         parallel.setVisible(stage == 0);
-        loadNam.setVisible(stage == 0);
-        clearNam.setVisible(stage == 0);
-        namStatusLabel.setVisible(stage == 0);
+        namControls.setVisible(stage == 0);
         for (size_t i = 0; i < controls.size(); ++i)
         {
             const bool visible = i < 2 || (stage == 0 && i < 8) || (stage == 1 && i == 8);
@@ -265,11 +249,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> branchMix;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> inputAttachment, modelAttachment;
     juce::Image ampArt, cabArt, wahArt;
-    juce::TextButton loadNam { "Load NAM" }, clearNam { "NAM off" };
-    juce::Label namStatusLabel;
-    std::function<void(const juce::File&)> selectNam;
-    std::function<juce::String()> namStatus;
-    std::unique_ptr<juce::FileChooser> chooser;
+    NamControls namControls;
     juce::Rectangle<int> stageBounds;
     juce::Rectangle<int> orderBounds;
     juce::RangedAudioParameter& orderParameter;

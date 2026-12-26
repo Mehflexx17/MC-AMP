@@ -1,6 +1,6 @@
 # 1.8.1 bakım sürümü
 
-Bu çıktı VST3/v2 teslimi değildir. Tam dönüşümün planı PLAN.md içindedir.
+Bu paket Windows x64 Standalone ve VST3 derlemelerini içerir. Tam dönüşümün planı PLAN.md içindedir.
 
 Değişiklikler:
 - Tarayıcıdaki pedallar, amfiler ve kabinler sinyal zincirine sürüklenebilir.
@@ -32,4 +32,6 @@ VST3 önizlemesi 4× amfi oversampling, host gecikme bildirimi, otomasyon parame
 
 VST3 Amp ekranında **Load NAM** ile proje hızına uygun mono bir `.nam` modeli açılabilir. Örneğin 48 kHz model için projenin örnekleme hızı 48 kHz olmalıdır. Farklı hızdaki model için uygulama durum mesajı gösterir. **NAM off** dahili amfiyi geri getirir. Amp, Wah ve Cab kartlarını üst sırada sürükleyerek ses zincirini değiştirin. Sıra ve model yolu FL projesine kaydedilir.
 
-Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, ASIO donanımı, wah frekans ölçümü ve manuel sürükle-bırak testi. Standalone NAM ve oversampling, otomatik NAM örnekleme hızı dönüşümü, devre tone stack ve VST3'te aynı pedal türünden birden fazla örnek bekliyor.
+Standalone amfi ekranı aynı **Load NAM** ve **NAM off** kontrollerini kullanır. Mono NAM modeli A yolunda dahili amfinin yerini alır. Preset modelin dosya yolunu saklar. Modelin örnekleme hızı ses cihazıyla eşleşmelidir.
+
+Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, ASIO donanımı, wah frekans ölçümü ve manuel sürükle-bırak testi. Ortak tam ekran zincir editörü, tüm amfi ve kabinler için ayrı Blender modelleri, Standalone oversampling, otomatik NAM örnekleme hızı dönüşümü, devre tone stack ve VST3'te aynı pedal türünden birden fazla örnek bekliyor.

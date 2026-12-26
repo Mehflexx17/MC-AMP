@@ -107,6 +107,7 @@ juce::var PresetManager::buildCurrentStateJson(const juce::String& name, const j
     root->setProperty("outputGainDb", audioEngine.getOutputGainDb());
     root->setProperty("masterVolume", audioEngine.getMasterVolume());
     root->setProperty("amplifier", audioEngine.getAmplifier().toJson());
+    root->setProperty("namPath", audioEngine.getNamPath());
     root->setProperty("cabinet", audioEngine.getCabinet().toJson());
     root->setProperty("effectsChain", audioEngine.getEffectsChain().toJson());
     const auto& branch = audioEngine.getParallelRig();
@@ -136,6 +137,7 @@ bool PresetManager::applyStateJson(const juce::var& json, juce::String& errorOut
 
     if (root->hasProperty("amplifier"))
         audioEngine.getAmplifier().fromJson(root->getProperty("amplifier"));
+    audioEngine.selectNam(root->getProperty("namPath").toString());
     if (root->hasProperty("cabinet"))
         audioEngine.getCabinet().fromJson(root->getProperty("cabinet"));
     if (root->hasProperty("effectsChain"))

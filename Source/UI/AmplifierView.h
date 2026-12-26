@@ -1,5 +1,6 @@
 #pragma once
 #include "ParallelControls.h"
+#include "NamControls.h"
 #include "GearCardButton.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -71,6 +72,7 @@ private:
     juce::TextButton ampBypassBtn;
     juce::TextButton ampDynamicsBtn;
     ParallelControls parallelControls;
+    NamControls namControls;
     struct KnobUnit
     {
         juce::Label label;
