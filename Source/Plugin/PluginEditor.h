@@ -25,6 +25,18 @@ public:
           wahArt(getPedalArt(EffectType::Wah)),
           orderParameter(*state.getParameter("stageOrder"))
     {
+        setLookAndFeel(&studioLook);
+        for (size_t i = 0; i < navigation.size(); ++i)
+        {
+            navigation[i].onClick = [this, i]
+            {
+                if (i < stageButtons.size())
+                    showStage(i);
+                else
+                    pedalsButton.triggerClick();
+            };
+            addAndMakeVisible(navigation[i]);
+        }
         for (size_t i = 0; i < stageButtons.size(); ++i)
         {
             auto& button = stageButtons[i];
@@ -91,6 +103,7 @@ public:
         pedalsButton.onClick = [this]
         {
             library.setVisible(false);
+            refreshNavigation(3);
             pedalEditor.setVisible(true);
             pedalEditor.toFront(false);
             resized();
@@ -132,27 +145,45 @@ public:
         startTimerHz(5);
         displayOrder = juce::roundToInt(orderParameter.convertFrom0to1(orderParameter.getValue()));
         setResizable(true, true);
-        setResizeLimits(800, 600, 1400, 920);
-        setSize(1060, 710);
+        setResizeLimits(900, 620, 1400, 920);
+        setSize(1150, 740);
         updateArt();
         showStage(0);
     }
 
+    ~PluginEditor() override { setLookAndFeel(nullptr); }
+
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(juce::Colour(0xff101113));
-        g.setColour(juce::Colour(0xff232426));
-        g.fillRect(0, 0, getWidth(), 65);
-        g.setColour(juce::Colour(0xffe7b979));
-        g.setFont(juce::FontOptions(23.0f, juce::Font::bold));
-        g.drawText("MC AMP", 20, 12, 116, 38, juce::Justification::centredLeft);
-        g.setFont(juce::FontOptions(14.0f));
-        g.setColour(juce::Colour(0xffefe9df));
-        g.drawText(stage == 2 ? cabChoice.getText() : stage == 1 ? juce::String("Wah") : model.getText(),
-                   155, 12, 200, 38, juce::Justification::centredLeft);
+        g.fillAll(juce::Colour(0xff11191b));
+        g.setColour(juce::Colour(0xff1a292c));
+        g.fillRect(railBounds);
+        g.fillRoundedRectangle(controlBounds.toFloat(), 10);
+        g.fillRoundedRectangle(signalBounds.toFloat(), 10);
+        g.setColour(juce::Colour(0xff82dfc5));
+        g.setFont(juce::FontOptions(19.0f, juce::Font::bold));
+        g.drawText("MC AMP", railBounds.withHeight(58), juce::Justification::centred);
+        g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+        g.drawText("SIGNAL PATH", signalBounds.withTrimmedLeft(14).withWidth(110), juce::Justification::centredLeft);
+        g.setColour(juce::Colour(0xffedf4ee));
+        g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
+        const auto name = pedalEditor.isVisible() ? juce::String("Pedalboard")
+                        : stage == 2 ? cabChoice.getText() : stage == 1 ? juce::String("Wah") : model.getText();
+        g.drawFittedText(name, titleBounds, juce::Justification::centredLeft, 1);
         drawGearCable(g, orderBounds.toFloat());
+        if (pedalEditor.isVisible())
+            return;
         auto scene = stageBounds.toFloat();
-        g.drawImage(roomArt, scene, juce::RectanglePlacement::stretchToFit);
+        g.setColour(juce::Colour(0xff101416));
+        g.fillRoundedRectangle(scene, 12);
+        {
+            juce::Graphics::ScopedSaveState clip(g);
+            juce::Path mask;
+            mask.addRoundedRectangle(scene, 12);
+            g.reduceClipRegion(mask);
+            g.drawImage(roomArt, scene, juce::RectanglePlacement::fillDestination);
+            g.fillAll(juce::Colour(0x3d0b1a1c));
+        }
         if (stage == 2)
             drawCabinet(g, scene);
         else
@@ -163,18 +194,28 @@ public:
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced(12);
-        auto toolbar = area.removeFromTop(46);
-        toolbar.removeFromLeft(116);
-        input.setBounds(toolbar.removeFromRight(105).reduced(0, 7));
-        pedalsButton.setBounds(toolbar.removeFromRight(110).reduced(4, 6));
-        area.removeFromTop(22);
-        auto chain = area.removeFromBottom(72);
-        orderBounds = chain.withSizeKeepingCentre(420, 66);
+        auto area = getLocalBounds();
+        railBounds = area.removeFromLeft(118);
+        auto nav = railBounds.withTrimmedTop(71).reduced(10, 0);
+        for (auto& button : navigation)
+        {
+            button.setBounds(nav.removeFromTop(42));
+            nav.removeFromTop(7);
+        }
+        area = area.reduced(14, 10);
+        auto toolbar = area.removeFromTop(43);
+        input.setBounds(toolbar.removeFromRight(112).reduced(0, 5));
+        titleBounds = toolbar.reduced(1, 0);
+        pedalsButton.setBounds({});
+        area.removeFromTop(8);
+        signalBounds = area.removeFromBottom(72);
+        orderBounds = signalBounds.withTrimmedLeft(122).withSizeKeepingCentre(420, 62);
         auto slots = orderBounds;
         for (const int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
             stageButtons[static_cast<size_t>(index)].setBounds(slots.removeFromLeft(140).reduced(6, 0));
+        area.removeFromBottom(8);
         pedalEditor.setBounds(area);
+        controlBounds = area.withTop(area.getBottom() - 146);
         auto controlsRow = area.removeFromBottom(116).reduced(12, 4);
         if (library.isVisible())
         {
@@ -407,6 +448,7 @@ private:
     {
         pedalEditor.setVisible(false);
         stage = next;
+        refreshNavigation(next);
         library.setVisible(stage != 1);
         library.setViewPosition(0, 0);
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
@@ -429,6 +471,33 @@ private:
         resized();
         repaint();
     }
+
+    class StudioLook final : public juce::LookAndFeel_V4
+    {
+    public:
+        StudioLook() : LookAndFeel_V4(getDarkColourScheme())
+        {
+            setColour(juce::TextButton::buttonColourId, juce::Colour(0xff263638));
+            setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff82dfc5));
+            setColour(juce::TextButton::textColourOnId, juce::Colour(0xff102523));
+            setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff253537));
+            setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff82dfc5));
+            setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff435a5b));
+            setColour(juce::Slider::thumbColourId, juce::Colour(0xffe5efe8));
+            setColour(juce::Label::textColourId, juce::Colour(0xffedf4ee));
+        }
+    };
+
+    void refreshNavigation(size_t index)
+    {
+        for (size_t i = 0; i < navigation.size(); ++i)
+            navigation[i].setToggleState(i == index, juce::dontSendNotification);
+    }
+
+    StudioLook studioLook;
+    std::array<juce::TextButton, 4> navigation {juce::TextButton{"Amplifier"}, juce::TextButton{"Wah"},
+                                               juce::TextButton{"Cabinet"}, juce::TextButton{"Pedalboard"}};
+    juce::Rectangle<int> railBounds, controlBounds, signalBounds, titleBounds;
 
     struct Channel
     {
