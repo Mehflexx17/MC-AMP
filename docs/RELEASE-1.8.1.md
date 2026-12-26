@@ -12,6 +12,7 @@ Değişiklikler:
 - Amfi ekranında B kutusunu açın, ikinci amfiyi ve üç filtre tabanlı kabin sesinden birini seçin. Yanındaki sürgü A ile B arasındaki karışımı ayarlar. VST3 iki amfi yolunda da 4× oversampling kullanır.
 - **IR B** menüsünden dört saniyeye kadar mono/stereo WAV kabin IR'ı yükleyebilir veya temizleyebilirsiniz. Dosya yolu preset ya da DAW projesine kaydedilir. IR'ı başka cihaza taşıyınca aynı dosya yoluna yerleştirin veya yeniden seçin.
 - Zincirdeki 3D ekipman kartları ve kablo çizimi Standalone ile VST3 arasında paylaşılır.
+- VST3'te **Pedals** ekranını açın. Tarayıcıdan efekt seçip kartı Input, FX Loop veya Rack'e sürükleyin ya da **Add** düğmesini kullanın. Kartı seçince tüm düğmeleri açılır. Her pedal türünden bir örnek kullanılabilir; sıra, değerler ve bypass DAW projesine kaydedilir.
 - Pedalı amfi ile kabin arasına bırakarak FX Loop'a, kabinin sağına bırakarak Rack'e yerleştirin. Önceki MC AMP presetlerindeki pedallar amfi önündeki yerini korur.
 - Dinamik Amfi seçeneği bias hareketi, ara kat filtresi ve sag ekler. Seçenek eski presetlerde kapalıdır.
 - Tek çıkışta sağ giriş de duyulabilir. Stereo kanallar tek çıkış için ortalanır.
@@ -31,4 +32,4 @@ VST3 önizlemesi 4× amfi oversampling, host gecikme bildirimi, otomasyon parame
 
 VST3 Amp ekranında **Load NAM** ile proje hızına uygun mono bir `.nam` modeli açılabilir. Örneğin 48 kHz model için projenin örnekleme hızı 48 kHz olmalıdır. Farklı hızdaki model için uygulama durum mesajı gösterir. **NAM off** dahili amfiyi geri getirir. Amp, Wah ve Cab kartlarını üst sırada sürükleyerek ses zincirini değiştirin. Sıra ve model yolu FL projesine kaydedilir.
 
-Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, pluginval, ASIO donanımı, wah frekans ölçümü ve arayüz etkileşim testi. Standalone NAM ve oversampling, otomatik NAM örnekleme hızı dönüşümü, devre tone stack ve ortak tam 3D pedal zinciri bekliyor.
+Henüz doğrulanmayanlar: FL Studio'da ses ve otomasyon, ASIO donanımı, wah frekans ölçümü ve manuel sürükle-bırak testi. Standalone NAM ve oversampling, otomatik NAM örnekleme hızı dönüşümü, devre tone stack ve VST3'te aynı pedal türünden birden fazla örnek bekliyor.

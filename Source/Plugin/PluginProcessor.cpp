@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginEditor.h"
 #include "NamStage.h"
+#include "PluginPedalRack.h"
 
 namespace mcamp
 {
@@ -41,6 +42,7 @@ public:
         amp.prepare(rate * oversampling.getOversamplingFactor(),
                     capacity * static_cast<int>(oversampling.getOversamplingFactor()));
         cabinet.prepare(rate, capacity);
+        pedals.prepare(rate, capacity);
         parallelRig.prepare(rate, capacity, true);
         wah.prepare({rate, static_cast<juce::uint32>(capacity), 2});
         wah.setType(juce::dsp::StateVariableTPTFilterType::bandpass);
@@ -78,6 +80,7 @@ public:
         parallelRig.setMix(branchMix->load());
         parallelRig.setCab(static_cast<int>(branchCab->load()));
         parallelRig.getAmp().setModel(static_cast<AmpModel>(static_cast<int>(branchAmp->load())));
+        pedals.sync();
 
         auto* left = buffer.getWritePointer(0);
         auto* right = buffer.getWritePointer(1);
@@ -98,6 +101,7 @@ public:
             }
             auto block = juce::dsp::AudioBlock<float>(buffer).getSubsetChannelBlock(0, 2)
                                                            .getSubBlock(static_cast<size_t>(start), static_cast<size_t>(count));
+            pedals.process(EffectStage::Input, left + start, right + start, count);
             parallelRig.capture(left + start, right + start, count);
             for (const int stage : order)
             {
@@ -109,6 +113,7 @@ public:
                                 static_cast<int>(upsampled.getNumSamples()));
                     oversampling.processSamplesDown(block);
                     namStage.blend(left + start, right + start, count, bypassAmp);
+                    pedals.process(EffectStage::Loop, left + start, right + start, count);
                 }
                 else if (stage == 1)
                 {
@@ -129,6 +134,7 @@ public:
                     cabinet.process(left + start, right + start, count);
             }
             parallelRig.blend(left + start, right + start, count);
+            pedals.process(EffectStage::Rack, left + start, right + start, count);
             for (int i = start; i < start + count; ++i)
             {
                 left[i] = juce::jlimit(-1.0f, 1.0f, finite(left[i] * output));
@@ -211,6 +217,7 @@ private:
             juce::ParameterID{"branchCab", 1}, "Cab B voice", ParallelRig::cabNames(), 1));
         addFloat("branchMix", "Parallel B mix", 0, 1, 0.5f);
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"cabBypass", 1}, "Cabinet bypass", false));
+        PluginPedalRack::addParameters(layout);
         return layout;
     }
 
@@ -222,6 +229,7 @@ private:
         2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
     };
     juce::AudioProcessorValueTreeState state;
+    PluginPedalRack pedals { state };
     std::atomic<float>* const inputChoice = state.getRawParameterValue("input");
     std::atomic<float>* const model = state.getRawParameterValue("ampModel");
     std::atomic<float>* const inputGain = state.getRawParameterValue("inputGain");

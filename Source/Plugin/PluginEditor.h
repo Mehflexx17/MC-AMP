@@ -3,6 +3,7 @@
 #include "UI/PedalArt.h"
 #include "UI/GearCardButton.h"
 #include "UI/ParallelControls.h"
+#include "PluginPedalEditor.h"
 #include "StageOrder.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -17,7 +18,7 @@ public:
     PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state,
                  std::function<void(const juce::File&)> selectNamIn, std::function<juce::String()> namStatusIn,
                  std::function<void(juce::String)> selectBranchIr, std::function<juce::String()> branchIrStatus)
-        : AudioProcessorEditor(processor),
+        : AudioProcessorEditor(processor), pedalEditor(state),
           ampArt(juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)),
           cabArt(juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)),
           wahArt(getPedalArt(EffectType::Wah)),
@@ -36,6 +37,17 @@ public:
         }
         bindChoice(input, state, "input");
         bindChoice(model, state, "ampModel");
+        addAndMakeVisible(pedalsButton);
+        addChildComponent(pedalEditor);
+        pedalsButton.setRadioGroupId(1);
+        pedalsButton.setClickingTogglesState(true);
+        pedalsButton.onClick = [this]
+        {
+            pedalEditor.setVisible(true);
+            pedalEditor.toFront(false);
+            resized();
+            repaint();
+        };
         addAndMakeVisible(parallel);
         parallel.bindIr(std::move(selectBranchIr), std::move(branchIrStatus));
         branchAmp = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, "branchAmp", parallel.amp);
@@ -114,7 +126,9 @@ public:
         auto slots = orderBounds;
         for (const int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
             stageButtons[static_cast<size_t>(index)].setBounds(slots.removeFromLeft(82).reduced(2, 0));
+        pedalsButton.setBounds(toolbar.removeFromLeft(79).reduced(2, 5));
         area.removeFromTop(8);
+        pedalEditor.setBounds(area);
         auto controlsRow = area.removeFromBottom(92);
         auto switchesRow = area.removeFromBottom(30);
         if (stage == 0)
@@ -204,6 +218,7 @@ private:
 
     void showStage(size_t next)
     {
+        pedalEditor.setVisible(false);
         stage = next;
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
         model.setVisible(stage == 0);
@@ -237,6 +252,8 @@ private:
         StageButton{"Wah", StageButton::Kind::Pedal, static_cast<int>(EffectType::Wah), Theme::accentOrange},
         StageButton{"Cab", StageButton::Kind::Cab, 0, Theme::accentOrange},
     };
+    juce::TextButton pedalsButton { "Pedals" };
+    PluginPedalEditor pedalEditor;
     std::array<juce::ToggleButton, 4> switches { juce::ToggleButton{"Amp bypass"}, juce::ToggleButton{"Dynamic amp"},
                                                juce::ToggleButton{"Cab bypass"}, juce::ToggleButton{"Wah active"} };
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> switchAttachments;

@@ -42,3 +42,4 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - Standalone ve VST3, ortak DSP ve kontrol bileşeniyle paralel B yolu kullanır. B için 12 amfi ve üç filtre tabanlı kabin sesi seçilebilir. Kontroller Standalone presetine veya DAW durumuna kaydedilir. Tam ortak 3D zincir editörü bekliyor.
 - B yolu için mono/stereo WAV IR yükleme ve temizleme eklendi. Dosya arka planda hazırlanır, seçili yol durumla kaydedilir.
 - Standalone ve VST3 sinyal bölümü aynı 3D amfi/pedal/kabin kartı ve kablo çizimini kullanır. VST3'ün Standalone ile aynı tam pedal kataloğu ve zincir düzeni bekliyor.
+- VST3 Pedals ekranı 18 efekt türü ve Input/FX Loop/Rack bölgeleri sunuyor. Pedal başına sabit APVTS parametreleri, bir türden tek örnek, sürükleme ile sıra ve bölge değişimi, bypass ve DAW durum kaydı var. Standalone sınırsız pedal örneklerini kendi zincirinde desteklemeye devam ediyor.
