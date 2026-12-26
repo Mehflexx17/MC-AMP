@@ -1,4 +1,5 @@
 #pragma once
+#include "ParallelControls.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Audio/AudioEngine.h"
@@ -68,6 +69,7 @@ private:
     juce::TextButton ampNextBtn { ">" };
     juce::TextButton ampBypassBtn;
     juce::TextButton ampDynamicsBtn;
+    ParallelControls parallelControls;
     struct KnobUnit
     {
         juce::Label label;

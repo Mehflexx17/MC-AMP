@@ -140,6 +140,18 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
         audioEngine.getAmplifier().setDynamicMode(ampDynamicsBtn.getToggleState());
     };
     addAndMakeVisible(ampDynamicsBtn);
+    addAndMakeVisible(parallelControls);
+    parallelControls.enable.onClick = [this]
+    {
+        audioEngine.getParallelRig().setEnabled(parallelControls.enable.getToggleState());
+        repaint();
+    };
+    parallelControls.amp.onChange = [this]
+    {
+        audioEngine.getParallelRig().getAmp().setModel(static_cast<AmpModel>(juce::jmax(0, parallelControls.amp.getSelectedItemIndex())));
+    };
+    parallelControls.cab.onChange = [this] { audioEngine.getParallelRig().setCab(parallelControls.cab.getSelectedItemIndex()); };
+    parallelControls.blend.onValueChange = [this] { audioEngine.getParallelRig().setMix(static_cast<float>(parallelControls.blend.getValue())); };
 
     for (int i = 0; i < 6; ++i)
     {
@@ -496,6 +508,7 @@ void AmplifierView::setStageMode(StageMode mode)
     ampNextBtn.setVisible(isAmp);
     ampBypassBtn.setVisible(isAmp);
     ampDynamicsBtn.setVisible(isAmp);
+    parallelControls.setVisible(isAmp);
     for (auto& k : ampKnobs)
     {
         k.label.setVisible(isAmp);
@@ -798,6 +811,11 @@ void AmplifierView::refreshFromEngine()
     const auto& amp = audioEngine.getAmplifier();
     ampBypassBtn.setToggleState(amp.isBypassed(), juce::dontSendNotification);
     ampDynamicsBtn.setToggleState(amp.getDynamicMode(), juce::dontSendNotification);
+    auto& branch = audioEngine.getParallelRig();
+    parallelControls.enable.setToggleState(branch.isEnabled(), juce::dontSendNotification);
+    parallelControls.amp.setSelectedItemIndex(static_cast<int>(branch.getAmp().getModel()), juce::dontSendNotification);
+    parallelControls.cab.setSelectedItemIndex(branch.getCab(), juce::dontSendNotification);
+    parallelControls.blend.setValue(branch.getMix(), juce::dontSendNotification);
     ampKnobs[0].slider.setValue(amp.getGain(), juce::dontSendNotification);
     ampKnobs[1].slider.setValue(amp.getBass(), juce::dontSendNotification);
     ampKnobs[2].slider.setValue(amp.getMiddle(), juce::dontSendNotification);
@@ -1112,6 +1130,8 @@ void AmplifierView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(flowBox, 8.0f, 1.0f);
 
     const float cy = flowBox.getCentreY();
+    if (audioEngine.getParallelRig().isEnabled())
+        ParallelControls::drawBranch(g, flowBox.withTrimmedTop(flowBox.getHeight() - 21.0f).reduced(18.0f, 0.0f));
     g.setColour(Theme::accentOrange.withAlpha(0.85f));
     g.drawLine(flowBox.getX() + 18.0f, cy, flowBox.getRight() - 18.0f, cy, 2.5f);
 
@@ -1219,6 +1239,7 @@ void AmplifierView::resized()
         ampNextBtn.setBounds(topSwitch.removeFromRight(30));
         topSwitch.removeFromRight(8);
         ampDynamicsBtn.setBounds(topSwitch.removeFromRight(106));
+        parallelControls.setBounds(topSwitch.withSizeKeepingCentre(juce::jmin(405, topSwitch.getWidth()), topSwitch.getHeight()));
 
         head.removeFromTop(head.getHeight() * 0.45f);
         auto plate = head.reduced(56, 4);

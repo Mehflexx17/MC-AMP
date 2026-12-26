@@ -93,6 +93,29 @@ public:
             [&] { expectWithinAbsoluteError(sample, 0.15f, 0.001f); sample *= 2.0f; });
         expectWithinAbsoluteError(sample, 0.15f, 0.001f);
 
+        beginTest("Parallel amp and cab provide an independent audible output");
+        ParallelRig branch;
+        branch.prepare(sr, n, true);
+        branch.getAmp().setModel(AmpModel::Crunch);
+        branch.setCab(2);
+        std::vector<float> signalL, signalR;
+        makeSine(signalL, signalR);
+        std::vector<float> outputL(n, 0.0f), outputR(n, 0.0f);
+        branch.capture(signalL.data(), signalR.data(), n);
+        branch.blend(outputL.data(), outputR.data(), n);
+        expectWithinAbsoluteError(rms(outputL), 0.0, 0.000001);
+        branch.setEnabled(true);
+        branch.setMix(1.0f);
+        for (int i = 0; i < 8; ++i)
+        {
+            std::fill(outputL.begin(), outputL.end(), 0.0f);
+            std::fill(outputR.begin(), outputR.end(), 0.0f);
+            branch.capture(signalL.data(), signalR.data(), n);
+            branch.blend(outputL.data(), outputR.data(), n);
+        }
+        expect(rms(outputL) > 0.01);
+        expect(rms(outputR) > 0.01);
+
         beginTest("Cabinet simulator processes built-in IRs and respects bypass");
         CabinetSimulator cab;
         cab.prepare(sr, n);

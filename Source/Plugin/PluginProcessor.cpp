@@ -41,6 +41,7 @@ public:
         amp.prepare(rate * oversampling.getOversamplingFactor(),
                     capacity * static_cast<int>(oversampling.getOversamplingFactor()));
         cabinet.prepare(rate, capacity);
+        parallelRig.prepare(rate, capacity, true);
         wah.prepare({rate, static_cast<juce::uint32>(capacity), 2});
         wah.setType(juce::dsp::StateVariableTPTFilterType::bandpass);
         wah.setResonance(5.0f);
@@ -73,6 +74,10 @@ public:
         cabinet.setBypassed(cabBypass->load() >= 0.5f);
         wahPosition.setTargetValue(wahControl->load());
         wahMix.setTargetValue(wahEnabled->load());
+        parallelRig.setEnabled(branchEnabled->load() >= 0.5f);
+        parallelRig.setMix(branchMix->load());
+        parallelRig.setCab(static_cast<int>(branchCab->load()));
+        parallelRig.getAmp().setModel(static_cast<AmpModel>(static_cast<int>(branchAmp->load())));
 
         auto* left = buffer.getWritePointer(0);
         auto* right = buffer.getWritePointer(1);
@@ -93,6 +98,7 @@ public:
             }
             auto block = juce::dsp::AudioBlock<float>(buffer).getSubsetChannelBlock(0, 2)
                                                            .getSubBlock(static_cast<size_t>(start), static_cast<size_t>(count));
+            parallelRig.capture(left + start, right + start, count);
             for (const int stage : order)
             {
                 if (stage == 0)
@@ -122,6 +128,7 @@ public:
                 else
                     cabinet.process(left + start, right + start, count);
             }
+            parallelRig.blend(left + start, right + start, count);
             for (int i = start; i < start + count; ++i)
             {
                 left[i] = juce::jlimit(-1.0f, 1.0f, finite(left[i] * output));
@@ -192,12 +199,19 @@ private:
                               "Wah > Cab > Amp", "Cab > Amp > Wah", "Cab > Wah > Amp"}, 0));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"ampBypass", 1}, "Amp bypass", false));
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"ampDynamics", 1}, "Dynamic amp", false));
+        layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"branchEnabled", 1}, "Parallel B", false));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID{"branchAmp", 1}, "Amp B model", ParallelRig::ampNames(), 3));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID{"branchCab", 1}, "Cab B voice", ParallelRig::cabNames(), 1));
+        addFloat("branchMix", "Parallel B mix", 0, 1, 0.5f);
         layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"cabBypass", 1}, "Cabinet bypass", false));
         return layout;
     }
 
     AmplifierEngine amp;
     CabinetSimulator cabinet;
+    ParallelRig parallelRig;
     NamStage namStage;
     juce::dsp::Oversampling<float> oversampling {
         2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
@@ -219,6 +233,10 @@ private:
     std::atomic<float>* const wahControl = state.getRawParameterValue("wahPosition");
     std::atomic<float>* const wahEnabled = state.getRawParameterValue("wahEnabled");
     std::atomic<float>* const stageOrder = state.getRawParameterValue("stageOrder");
+    std::atomic<float>* const branchEnabled = state.getRawParameterValue("branchEnabled");
+    std::atomic<float>* const branchAmp = state.getRawParameterValue("branchAmp");
+    std::atomic<float>* const branchCab = state.getRawParameterValue("branchCab");
+    std::atomic<float>* const branchMix = state.getRawParameterValue("branchMix");
     juce::dsp::StateVariableTPTFilter<float> wah;
     juce::SmoothedValue<float> wahPosition;
     juce::SmoothedValue<float> wahMix;

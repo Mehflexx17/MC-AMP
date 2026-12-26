@@ -2,6 +2,7 @@
 
 #include "UI/PedalArt.h"
 #include "UI/GearDragButton.h"
+#include "UI/ParallelControls.h"
 #include "StageOrder.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -33,6 +34,11 @@ public:
         }
         bindChoice(input, state, "input");
         bindChoice(model, state, "ampModel");
+        addAndMakeVisible(parallel);
+        branchAmp = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, "branchAmp", parallel.amp);
+        branchCab = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, "branchCab", parallel.cab);
+        branchEnabled = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, "branchEnabled", parallel.enable);
+        branchMix = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(state, "branchMix", parallel.blend);
 
         const char* ids[] = { "inputGain", "outputGain", "gain", "bass", "middle",
                               "treble", "presence", "master", "wahPosition" };
@@ -90,6 +96,8 @@ public:
         g.fillRoundedRectangle(stageBounds.toFloat(), 10.0f);
         const auto& render = stage == 0 ? ampArt : stage == 1 ? wahArt : cabArt;
         g.drawImage(render, stageBounds.reduced(4).toFloat(), juce::RectanglePlacement::centred);
+        if (stage == 0 && parallel.enable.getToggleState())
+            ParallelControls::drawBranch(g, stageBounds.toFloat().withTrimmedTop(static_cast<float>(stageBounds.getHeight()) - 20.0f).reduced(18.0f, 0.0f));
     }
 
     void resized() override
@@ -107,6 +115,7 @@ public:
         auto switchesRow = area.removeFromBottom(30);
         if (stage == 0)
         {
+            parallel.setBounds(area.removeFromBottom(30).removeFromLeft(440));
             auto namRow = area.removeFromBottom(29);
             loadNam.setBounds(namRow.removeFromLeft(110).reduced(2, 2));
             clearNam.setBounds(namRow.removeFromLeft(74).reduced(2, 2));
@@ -164,6 +173,11 @@ private:
     void timerCallback() override
     {
         namStatusLabel.setText(namStatus(), juce::dontSendNotification);
+        if (showingParallel != parallel.enable.getToggleState())
+        {
+            showingParallel = parallel.enable.getToggleState();
+            repaint(stageBounds);
+        }
         const auto order = juce::roundToInt(orderParameter.convertFrom0to1(orderParameter.getValue()));
         if (order != displayOrder)
         {
@@ -189,6 +203,7 @@ private:
         stage = next;
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
         model.setVisible(stage == 0);
+        parallel.setVisible(stage == 0);
         loadNam.setVisible(stage == 0);
         clearNam.setVisible(stage == 0);
         namStatusLabel.setVisible(stage == 0);
@@ -219,6 +234,10 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 4> switchAttachments;
     std::array<Control, 9> controls;
     juce::ComboBox input, model;
+    ParallelControls parallel;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> branchAmp, branchCab;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> branchEnabled;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> branchMix;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> inputAttachment, modelAttachment;
     juce::Image ampArt, cabArt, wahArt;
     juce::TextButton loadNam { "Load NAM" }, clearNam { "NAM off" };
@@ -230,6 +249,7 @@ private:
     juce::Rectangle<int> orderBounds;
     juce::RangedAudioParameter& orderParameter;
     int displayOrder = 0;
+    bool showingParallel = false;
     size_t stage = 0;
 };
 }

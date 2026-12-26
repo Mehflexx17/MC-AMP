@@ -11,6 +11,7 @@ AudioEngine::AudioEngine()
 {
     workBufL.assign(4096, 0.0f);
     workBufR.assign(4096, 0.0f);
+    parallelRig.prepare(48000.0, 4096, false);
 }
 
 AudioEngine::~AudioEngine()
@@ -354,6 +355,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
         effectsChain.prepare(sr, bs);
         amplifier.prepare(sr, bs);
         cabinet.prepare(sr, bs);
+        parallelRig.prepare(sr, static_cast<int>(workBufL.size()), false);
         tuner.prepare(sr);
 
         running.store(true, std::memory_order_relaxed);
@@ -438,8 +440,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
         auto* left = workBufL.data();
         auto* right = workBufR.data();
         effectsChain.processRig(left, right, numSamples,
-            [&] { amplifier.process(left, right, numSamples); },
-            [&] { cabinet.process(left, right, numSamples); });
+            [&] { parallelRig.capture(left, right, numSamples); amplifier.process(left, right, numSamples); },
+            [&] { cabinet.process(left, right, numSamples); parallelRig.blend(left, right, numSamples); });
 
         for (int i = 0; i < numSamples; ++i)
         {

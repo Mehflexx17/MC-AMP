@@ -109,6 +109,11 @@ juce::var PresetManager::buildCurrentStateJson(const juce::String& name, const j
     root->setProperty("amplifier", audioEngine.getAmplifier().toJson());
     root->setProperty("cabinet", audioEngine.getCabinet().toJson());
     root->setProperty("effectsChain", audioEngine.getEffectsChain().toJson());
+    const auto& branch = audioEngine.getParallelRig();
+    root->setProperty("parallelEnabled", branch.isEnabled());
+    root->setProperty("parallelMix", branch.getMix());
+    root->setProperty("parallelCab", branch.getCab());
+    root->setProperty("parallelAmp", static_cast<int>(branch.getAmp().getModel()));
     return juce::var(root);
 }
 
@@ -134,6 +139,11 @@ bool PresetManager::applyStateJson(const juce::var& json, juce::String& errorOut
         audioEngine.getCabinet().fromJson(root->getProperty("cabinet"));
     if (root->hasProperty("effectsChain"))
         audioEngine.getEffectsChain().fromJson(root->getProperty("effectsChain"));
+    auto& branch = audioEngine.getParallelRig();
+    branch.setEnabled(static_cast<bool>(root->getProperty("parallelEnabled")));
+    branch.setMix(root->hasProperty("parallelMix") ? static_cast<float>(root->getProperty("parallelMix")) : 0.5f);
+    branch.setCab(root->hasProperty("parallelCab") ? static_cast<int>(root->getProperty("parallelCab")) : 1);
+    branch.getAmp().setModel(static_cast<AmpModel>(juce::jlimit(0, 11, static_cast<int>(root->getProperty("parallelAmp")))));
 
     currentPresetName = root->hasProperty("name") ? root->getProperty("name").toString() : "Untitled";
     sendChangeMessage();
@@ -423,6 +433,12 @@ juce::var convertAmpliTubePreset(const juce::File& file)
 
 bool PresetManager::importPreset(const juce::File& sourceFile, juce::String& errorOut)
 {
+    constexpr bool enableAmpliTubeImport = false;
+    if (!enableAmpliTubeImport && sourceFile.hasFileExtension("at4p;at5p"))
+    {
+        errorOut = tr("err.preset_invalid");
+        return false;
+    }
     const bool ampliTube = sourceFile.hasFileExtension("at4p;at5p");
     auto parsed = ampliTube ? convertAmpliTubePreset(sourceFile) : juce::JSON::parse(sourceFile);
     auto* obj = parsed.getDynamicObject();

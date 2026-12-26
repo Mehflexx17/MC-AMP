@@ -86,35 +86,23 @@ public:
         expect(!pm.loadPreset(badFile, err));
         expect(err.isNotEmpty());
 
-        beginTest("Import AmpliTube settings into a new preset and restore the selected speaker");
+        beginTest("Suspend AmpliTube import and keep native parallel settings");
         const auto foreign = tempDir.getChildFile("Import test.at5p");
-        expect(foreign.replaceWithText(R"(<Preset Format="at5p"><Chain>
-          <AmpA Bypass="0"><Amp Bass_MesaMarkIICPlus="2" LeadDrive_MesaMarkIICPlus="7.5"/></AmpA>
-          <CabA Bypass="0"><Cab Mic0Speaker="2" Mic0XAxis="0.3" Mic0YAxis="0.4" Mic0Distance="0.2"/></CabA>
-          <LoopFxA><Slot0 DelayTime="350" Feedback="30" Filter="4000" Mix="20"/></LoopFxA>
-          <RackA><Slot0 Bypass="1" DecayTime="4" Density="70" Mix="15"/></RackA>
-        </Chain></Preset>)"));
-        expect(pm.importPreset(foreign, err));
-        const auto imported = tempDir.getChildFile("Import test (AT import).mcamp.json");
-        expect(pm.loadPreset(imported, err));
-        expect(engine.getAmplifier().getModel() == AmpModel::HighGain);
-        expectWithinAbsoluteError(engine.getAmplifier().getGain(), 7.5f, 0.001f);
-        expectEquals(engine.getCabinet().getMicSpeaker(), 2);
-        expectWithinAbsoluteError(engine.getCabinet().getMicAxis(), 0.5f, 0.001f);
-        auto& fx = engine.getEffectsChain();
-        expectEquals(fx.getNumEffects(), 2);
-        const auto* delay = fx.getEffect(0);
-        const auto* reverb = fx.getEffect(1);
-        if (delay != nullptr && reverb != nullptr)
-        {
-            expect(delay->getType() == EffectType::Delay && delay->getStage() == EffectStage::Loop);
-            expectWithinAbsoluteError(delay->getParameterValue(3), 0.20f, 0.001f);
-            expect(reverb->getType() == EffectType::Reverb && reverb->getStage() == EffectStage::Rack);
-            expect(reverb->isBypassed());
-        }
-        const auto originalImport = imported.loadFileAsString();
-        expect(pm.importPreset(foreign, err));
-        expectEquals(imported.loadFileAsString(), originalImport);
+        expect(foreign.replaceWithText(R"(<Preset Format="at5p"><Chain><AmpA><Amp Gain="5"/></AmpA></Chain></Preset>)"));
+        expect(!pm.importPreset(foreign, err));
+        auto& branch = engine.getParallelRig();
+        branch.setEnabled(true);
+        branch.setMix(0.65f);
+        branch.setCab(2);
+        branch.getAmp().setModel(AmpModel::British80s);
+        expect(pm.savePreset("Parallel test", "Custom"));
+        branch.setEnabled(false);
+        branch.setCab(0);
+        expect(pm.loadPreset(tempDir.getChildFile("Parallel test.mcamp.json"), err));
+        expect(branch.isEnabled());
+        expectEquals(branch.getCab(), 2);
+        expectWithinAbsoluteError(branch.getMix(), 0.65f, 0.001f);
+        expect(branch.getAmp().getModel() == AmpModel::British80s);
 
         tempDir.deleteRecursively();
     }

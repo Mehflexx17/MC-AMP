@@ -4,6 +4,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Amplifier/AmplifierEngine.h"
 #include "Cabinet/CabinetSimulator.h"
+#include "DSP/ParallelRig.h"
 #include "Effects/EffectsChain.h"
 #include "DSP/TunerEngine.h"
 #include <atomic>
@@ -31,6 +32,8 @@ public:
 
     CabinetSimulator& getCabinet() noexcept { return cabinet; }
     const CabinetSimulator& getCabinet() const noexcept { return cabinet; }
+    ParallelRig& getParallelRig() noexcept { return parallelRig; }
+    const ParallelRig& getParallelRig() const noexcept { return parallelRig; }
 
     EffectsChain& getEffectsChain() noexcept { return effectsChain; }
     const EffectsChain& getEffectsChain() const noexcept { return effectsChain; }
@@ -112,6 +115,7 @@ private:
 
     AmplifierEngine amplifier;
     CabinetSimulator cabinet;
+    ParallelRig parallelRig;
     EffectsChain effectsChain;
     TunerEngine tuner;
     std::vector<float> workBufL;

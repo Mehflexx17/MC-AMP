@@ -37,5 +37,6 @@ Başlangıç: b830671 (1.8.0). Yeni oturum önce bu dosyayı okumalı.
 - VST3 için NeuralAmpModelerCore yükleyicisi, ses thread'i dışındaki model hazırlığı ve geçişli amfi seçimi eklendi. Eşleşen örnekleme hızındaki mono modeller destekleniyor. Model yolu host durumunda saklanıyor.
 - VST3'te Amp/Wah/Cab sırası sürüklenerek değiştirilebiliyor ve host durumuna kaydediliyor. Standalone ile sürükleme bileşeni ortak. Tam pedal kataloğu ve paralel yollar bekliyor.
 - Standalone kabinde hoparlöre tıklamak mikrofonun hedefini değiştirir. Seçim preset ile kaydedilir.
-- Standalone, AmpliTube XML `.at4p` ve `.at5p` dosyalarından ilk amfi/kabin ayarlarını ve eşleşen delay, reverb, parametrik EQ ve compressor ayarlarını yaklaşık olarak içe aktarır. Gömülü IR ve paralel yollar aktarılmaz.
+- AmpliTube içe aktarma kullanıcının isteğiyle askıya alındı. Önceden yerel MC AMP presetine dönüştürülmüş dosyalar açılabilir.
 - Standalone'da FX Loop amfi ile kabin arasında, Rack kabinden sonra işlenir. Ekipman sürüklenerek bu bölümlere yerleştirilebilir.
+- Standalone ve VST3, ortak DSP ve kontrol bileşeniyle paralel B yolu kullanır. B için 12 amfi ve üç filtre tabanlı kabin sesi seçilebilir. Kontroller Standalone presetine veya DAW durumuna kaydedilir. Tam ortak 3D zincir editörü bekliyor.

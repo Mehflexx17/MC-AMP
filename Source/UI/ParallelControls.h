@@ -1,0 +1,66 @@
+#pragma once
+
+#include "DSP/ParallelRig.h"
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace mcamp
+{
+class ParallelControls : public juce::Component
+{
+public:
+    ParallelControls()
+    {
+        amp.addItemList(ParallelRig::ampNames(), 1);
+        cab.addItemList(ParallelRig::cabNames(), 1);
+        amp.setTooltip("Amp B");
+        cab.setTooltip("Cab B");
+        blend.setTooltip("A ↔ B");
+        blend.setSliderStyle(juce::Slider::LinearHorizontal);
+        blend.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        blend.setRange(0.0, 1.0, 0.01);
+        addAndMakeVisible(enable);
+        addAndMakeVisible(amp);
+        addAndMakeVisible(cab);
+        addAndMakeVisible(blend);
+    }
+
+    void resized() override
+    {
+        auto row = getLocalBounds();
+        enable.setBounds(row.removeFromLeft(42));
+        const int width = row.getWidth() / 3;
+        amp.setBounds(row.removeFromLeft(width).reduced(2, 2));
+        cab.setBounds(row.removeFromLeft(width).reduced(2, 2));
+        blend.setBounds(row.reduced(3, 0));
+    }
+
+    static void drawBranch(juce::Graphics& g, juce::Rectangle<float> area)
+    {
+        if (area.getWidth() < 148.0f || area.getHeight() < 16.0f)
+            return;
+        const auto y = area.getCentreY();
+        const float radius = 3.0f;
+        g.setColour(juce::Colour(0xff5db8b1));
+        g.drawLine(area.getX() + radius, y, area.getRight() - radius, y, 1.3f);
+        g.fillEllipse(area.getX(), y - radius, radius * 2.0f, radius * 2.0f);
+        g.fillEllipse(area.getRight() - radius * 2.0f, y - radius, radius * 2.0f, radius * 2.0f);
+        const auto drawBlock = [&](float fraction, const juce::String& text)
+        {
+            const auto x = area.getX() + area.getWidth() * fraction;
+            auto block = juce::Rectangle<float>(x - 31.0f, y - 8.0f, 62.0f, 16.0f);
+            g.setColour(juce::Colour(0xff1a2627));
+            g.fillRoundedRectangle(block, 3.0f);
+            g.setColour(juce::Colour(0xff89c9c3));
+            g.drawRoundedRectangle(block, 3.0f, 0.8f);
+            g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+            g.drawText(text, block.toNearestInt(), juce::Justification::centred);
+        };
+        drawBlock(0.30f, "AMP B");
+        drawBlock(0.70f, "CAB B");
+    }
+
+    juce::ToggleButton enable { "B" };
+    juce::ComboBox amp, cab;
+    juce::Slider blend;
+};
+}
