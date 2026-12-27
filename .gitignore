@@ -18,3 +18,4 @@ cmake_install.cmake
 compile_commands.json
 Testing/
 .tools/
+__pycache__/

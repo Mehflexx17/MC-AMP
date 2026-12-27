@@ -57,6 +57,8 @@ public:
 
     juce::var toJson() const;
     void fromJson(const juce::var& v);
+    void setDynamicMode(bool enabled) noexcept { dynamicMode.store(enabled, std::memory_order_relaxed); }
+    bool getDynamicMode() const noexcept { return dynamicMode.load(std::memory_order_relaxed); }
 
 private:
     struct ChannelState
@@ -68,6 +70,10 @@ private:
         dsp::Biquad trebleFilter;
         dsp::Biquad presenceFilter;
         dsp::Biquad postLpf;
+        dsp::Biquad couplingHpf;
+        dsp::Biquad transformerShelf;
+        float biasEnvelope = 0.0f;
+        float supplyEnvelope = 0.0f;
         dsp::DcBlocker dc1;
         dsp::DcBlocker dc2;
 
@@ -80,6 +86,10 @@ private:
             trebleFilter.reset();
             presenceFilter.reset();
             postLpf.reset();
+            couplingHpf.reset();
+            transformerShelf.reset();
+            biasEnvelope = 0.0f;
+            supplyEnvelope = 0.0f;
             dc1.reset();
             dc2.reset();
         }
@@ -92,6 +102,7 @@ private:
 
     std::atomic<int> modelIndex { static_cast<int>(AmpModel::Clean) };
     std::atomic<bool> bypassed { false };
+    std::atomic<bool> dynamicMode { false };
     std::atomic<float> gain { 4.5f };
     std::atomic<float> bass { 5.0f };
     std::atomic<float> middle { 5.0f };

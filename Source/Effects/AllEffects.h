@@ -220,7 +220,8 @@ public:
     void reset() override;
     void process(float* left, float* right, int numSamples) noexcept override;
 private:
-    std::array<dsp::Biquad, 2> bpFilter;
+    juce::dsp::StateVariableTPTFilter<float> sweepFilter;
+    juce::SmoothedValue<float> pedalPosition;
     float env = 0.0f;
 };
 

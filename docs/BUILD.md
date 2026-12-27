@@ -4,11 +4,13 @@
 
 | Bileşen | Sürüm | Lisans | Açıklama |
 |---|---|---|---|
-| **JUCE** | 8.0.6 | GPL-3.0 / Commercial | `external/JUCE` içinde (GPL-3.0 uyumlu) |
+| **JUCE** | 8.0.6 | AGPL-3.0 / Commercial | `external/JUCE/LICENSE.md`; dağıtım lisans envanteri henüz tamamlanmadı |
 | **C++ Standard** | C++20 | - | MSVC / Clang-CL + Windows SDK |
 | **CMake** | >= 3.22 | BSD-3-Clause | Yapılandırma sistemi |
 | **Ninja** | >= 1.11 | Apache-2.0 | Hızlı derleme aracı |
 | **Windows ASIO Bridge** | Dahili | GPL-3.0 | Tescilli Steinberg SDK olmadan doğrudan `HKLM\SOFTWARE\ASIO` ve `IASIO` COM arayüzü |
+
+VST3, MIT lisanslı NeuralAmpModelerCore kullanır. CMake motorun sabit commit'ini ve Eigen alt modülünü indirir. Ayrıntılar ve üçüncü taraf lisansları için ilgili paketin `ThirdPartyLicenses` klasörüne bakın.
 
 ## 2. Kurulum ve Derleme
 

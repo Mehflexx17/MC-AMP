@@ -1,6 +1,7 @@
 #include "StompboxPedalComponent.h"
 #include "LookAndFeel_McAmp.h"
 #include "Localization/LocalizationManager.h"
+#include "PedalArt.h"
 
 namespace mcamp
 {
@@ -60,7 +61,7 @@ StompboxPedalComponent::StompboxPedalComponent(EffectBase& effectIn,
       onMove(std::move(onMoveIn)),
       onRemove(std::move(onRemoveIn))
 {
-    const int numParams = juce::jmin(4, effect.getNumParameters());
+    const int numParams = effect.getNumParameters();
     for (int p = 0; p < numParams; ++p)
     {
         const auto& param = effect.getParameter(p);
@@ -194,6 +195,10 @@ void StompboxPedalComponent::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
     g.drawText(tr(effect.getNameKey()).toUpperCase(), titleRect, juce::Justification::centred, true);
 
+    const auto render = getPedalArt(effect.getType());
+    auto renderArea = bounds.withTrimmedTop(43.0f).removeFromTop(110.0f).reduced(4.0f, 1.0f);
+    g.drawImage(render, renderArea, juce::RectanglePlacement::centred);
+
     // 3D Rubber Footswitch Pad & Chrome Hex Nut
     auto padRect = bounds.withTrimmedTop(bounds.getHeight() - 48.0f).reduced(10.0f, 5.0f);
     g.setColour(juce::Colour(0xFF14161A));
@@ -214,6 +219,7 @@ void StompboxPedalComponent::resized()
     rightBtn.setBounds(topBar.removeFromLeft(18));
 
     area.removeFromTop(18); // LED + title
+    area.removeFromTop(104); // Equipment render
 
     auto bottomArea = area.removeFromBottom(38);
     footswitchBtn.setBounds(bottomArea.reduced(14, 6));
@@ -236,16 +242,19 @@ void StompboxPedalComponent::resized()
     }
     else
     {
-        const int rowH = area.getHeight() / 2;
-        auto r1 = area.removeFromTop(rowH);
-        auto r2 = area;
-        const int kw1 = r1.getWidth() / 2;
-        for (int i = 0; i < 2; ++i)
-            placeKnob(r1.removeFromLeft(kw1), knobs[static_cast<size_t>(i)]);
-        const int rem = n - 2;
-        const int kw2 = r2.getWidth() / rem;
-        for (int i = 2; i < n; ++i)
-            placeKnob(r2.removeFromLeft(kw2), knobs[static_cast<size_t>(i)]);
+        const int rows = (n + 1) / 2;
+        const int rowH = area.getHeight() / rows;
+        const int cellW = area.getWidth() / 2;
+        for (int row = 0; row < rows; ++row)
+        {
+            auto rowArea = area.removeFromTop(rowH);
+            for (int col = 0; col < 2; ++col)
+            {
+                const int index = row * 2 + col;
+                if (index < n)
+                    placeKnob(rowArea.removeFromLeft(cellW), knobs[static_cast<size_t>(index)]);
+            }
+        }
     }
 }
 

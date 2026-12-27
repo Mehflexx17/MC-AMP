@@ -46,12 +46,19 @@ void EffectsChain::removeEffect(int index)
         effects.erase(effects.begin() + index);
 }
 
-bool EffectsChain::moveEffect(int fromIndex, int toIndex)
+bool EffectsChain::moveEffect(int fromIndex, int toIndex, std::optional<EffectStage> stage)
 {
     const juce::SpinLock::ScopedLockType lock(chainLock);
     const int n = static_cast<int>(effects.size());
-    if (fromIndex < 0 || fromIndex >= n || toIndex < 0 || toIndex >= n || fromIndex == toIndex)
+    if (fromIndex < 0 || fromIndex >= n || toIndex < 0 || toIndex >= n)
         return false;
+
+    auto& source = effects[static_cast<size_t>(fromIndex)];
+    const bool changedStage = stage.has_value() && source->getStage() != *stage;
+    if (changedStage)
+        source->setStage(*stage);
+    if (fromIndex == toIndex)
+        return changedStage;
 
     auto item = std::move(effects[static_cast<size_t>(fromIndex)]);
     effects.erase(effects.begin() + fromIndex);

@@ -1,99 +1,11 @@
 #include "AmplifierView.h"
 #include "LookAndFeel_McAmp.h"
+#include "PedalArt.h"
+#include "GearCardButton.h"
 
 namespace mcamp
 {
 
-namespace
-{
-class GearCardButton : public juce::Button
-{
-public:
-    enum class Kind { Amp, Pedal, Cab };
-
-    GearCardButton(const juce::String& titleIn, Kind kindIn, juce::Colour accentIn)
-        : juce::Button(titleIn), kind(kindIn), accent(accentIn)
-    {
-    }
-
-    void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
-    {
-        auto b = getLocalBounds().toFloat().reduced(2.0f);
-
-        // 3D cast shadow
-        if (!isButtonDown)
-        {
-            g.setColour(juce::Colours::black.withAlpha(0.55f));
-            g.fillRoundedRectangle(b.translated(1.5f, 2.5f), 6.0f);
-        }
-        else
-        {
-            b = b.translated(0.0f, 1.0f);
-        }
-
-        // 3D Rack Card Gradient
-        auto topC = getToggleState() ? juce::Colour(0xFF2D333F) : (isMouseOver ? juce::Colour(0xFF242933) : juce::Colour(0xFF191D24));
-        auto botC = juce::Colour(0xFF0E1014);
-        juce::ColourGradient cardGrad(topC, b.getX(), b.getY(), botC, b.getX(), b.getBottom(), false);
-        g.setGradientFill(cardGrad);
-        g.fillRoundedRectangle(b, 6.0f);
-
-        g.setColour(juce::Colours::white.withAlpha(0.12f));
-        g.drawLine(b.getX() + 5.0f, b.getY() + 1.0f, b.getRight() - 5.0f, b.getY() + 1.0f, 1.0f);
-
-        g.setColour(getToggleState() ? Theme::accentOrange : (isMouseOver ? Theme::borderStrong : Theme::borderSubtle));
-        g.drawRoundedRectangle(b, 6.0f, getToggleState() ? 1.8f : 1.0f);
-
-        // 3D Mini hardware icon area (top)
-        auto iconArea = b.removeFromTop(34.0f).reduced(14.0f, 4.0f);
-        if (kind == Kind::Amp)
-        {
-            g.setColour(juce::Colours::black.withAlpha(0.5f));
-            g.fillRoundedRectangle(iconArea.translated(1.0f, 2.0f), 3.0f);
-            g.setColour(juce::Colour(0xFF181B21));
-            g.fillRoundedRectangle(iconArea, 3.0f);
-            g.setColour(accent);
-            g.fillRect(iconArea.removeFromBottom(8.0f).reduced(2.0f, 1.0f));
-            g.setColour(Theme::borderStrong);
-            g.drawRoundedRectangle(b.withHeight(24.0f).withPosition(iconArea.getX(), iconArea.getY() - 16.0f), 0.0f, 0.0f);
-        }
-        else if (kind == Kind::Pedal)
-        {
-            auto ped = iconArea.withSizeKeepingCentre(20.0f, 26.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.55f));
-            g.fillRoundedRectangle(ped.translated(1.5f, 2.0f), 3.0f);
-            juce::ColourGradient pGrad(accent.brighter(0.25f), ped.getX(), ped.getY(),
-                                       accent.darker(0.35f), ped.getRight(), ped.getBottom(), false);
-            g.setGradientFill(pGrad);
-            g.fillRoundedRectangle(ped, 3.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.85f));
-            g.fillEllipse(ped.getCentreX() - 2.0f, ped.getY() + 4.0f, 4.0f, 4.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.45f));
-            g.fillRoundedRectangle(ped.removeFromBottom(8.0f).reduced(3.0f, 2.0f), 1.5f);
-        }
-        else
-        {
-            auto cab = iconArea.withSizeKeepingCentre(25.0f, 25.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.55f));
-            g.fillRoundedRectangle(cab.translated(1.5f, 2.0f), 3.0f);
-            g.setColour(juce::Colour(0xFF1E222A));
-            g.fillRoundedRectangle(cab, 3.0f);
-            g.setColour(accent);
-            g.drawEllipse(cab.reduced(4.0f), 1.5f);
-            g.fillEllipse(cab.reduced(9.0f));
-        }
-
-        // Title at bottom
-        g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
-        g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-        g.drawText(getButtonText(), b.reduced(4.0f, 2.0f), juce::Justification::centred, true);
-    }
-
-private:
-    Kind kind;
-    juce::Colour accent;
-};
-} // namespace
 
 AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetManagerIn)
     : audioEngine(audioEngineIn),
@@ -161,6 +73,29 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
         repaint();
     };
     addAndMakeVisible(ampBypassBtn);
+    ampDynamicsBtn.setClickingTogglesState(true);
+    ampDynamicsBtn.onClick = [this]
+    {
+        audioEngine.getAmplifier().setDynamicMode(ampDynamicsBtn.getToggleState());
+    };
+    addAndMakeVisible(ampDynamicsBtn);
+    addAndMakeVisible(namControls);
+    namControls.bind([this](const juce::File& file) { audioEngine.selectNam(file.getFullPathName()); },
+                     [this] { return audioEngine.getNamStatus(); });
+    addAndMakeVisible(parallelControls);
+    parallelControls.bindIr([this](juce::String path) { audioEngine.getParallelRig().getCustomIr().select(std::move(path)); },
+                            [this] { return audioEngine.getParallelRig().getCustomIr().getStatus(); });
+    parallelControls.enable.onClick = [this]
+    {
+        audioEngine.getParallelRig().setEnabled(parallelControls.enable.getToggleState());
+        repaint();
+    };
+    parallelControls.amp.onChange = [this]
+    {
+        audioEngine.getParallelRig().getAmp().setModel(static_cast<AmpModel>(juce::jmax(0, parallelControls.amp.getSelectedItemIndex())));
+    };
+    parallelControls.cab.onChange = [this] { audioEngine.getParallelRig().setCab(parallelControls.cab.getSelectedItemIndex()); };
+    parallelControls.blend.onValueChange = [this] { audioEngine.getParallelRig().setMix(static_cast<float>(parallelControls.blend.getValue())); };
 
     for (int i = 0; i < 6; ++i)
     {
@@ -197,7 +132,7 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
 
     // Stage 2: Pedalboard
     pedalboardViewport.setViewedComponent(&pedalboardContainer, false);
-    pedalboardViewport.setScrollBarsShown(false, true);
+    pedalboardViewport.setScrollBarsShown(true, true);
     addChildComponent(pedalboardViewport);
 
     emptyPedalboardLabel.setFont(juce::FontOptions(14.0f, juce::Font::bold));
@@ -325,6 +260,8 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     flowCabBtn.onClick = [this] { setStageMode(StageMode::CabinetMixer); setGearTab(GearTab::Cabs); };
     addAndMakeVisible(flowAmpBtn);
     addAndMakeVisible(flowCabBtn);
+    flowAmpBtn.isChainNode = true;
+    flowCabBtn.isChainNode = true;
 
     // Backing Track (MP3/WAV) & WAV Recorder Transport Bar
     loadBackingBtn.onClick = [this]
@@ -453,6 +390,9 @@ AmplifierView::~AmplifierView()
 
 void AmplifierView::timerCallback()
 {
+    if (namControls.isShowing())
+        namControls.refresh();
+
     if (stageMode == StageMode::Tuner)
     {
         audioEngine.getTuner().updatePitch();
@@ -516,6 +456,9 @@ void AmplifierView::setStageMode(StageMode mode)
     ampPrevBtn.setVisible(isAmp);
     ampNextBtn.setVisible(isAmp);
     ampBypassBtn.setVisible(isAmp);
+    ampDynamicsBtn.setVisible(isAmp);
+    parallelControls.setVisible(isAmp);
+    namControls.setVisible(isAmp);
     for (auto& k : ampKnobs)
     {
         k.label.setVisible(isAmp);
@@ -562,6 +505,7 @@ void AmplifierView::updateTexts()
     recBtn.setButtonText(audioEngine.isRecording() ? tr("studio.rec_stop") : tr("studio.rec_start"));
 
     ampBypassBtn.setButtonText(tr("common.bypass"));
+    ampDynamicsBtn.setButtonText(tr("amp.dynamics"));
     ampKnobs[0].label.setText(tr("amp.gain"), juce::dontSendNotification);
     ampKnobs[1].label.setText(tr("amp.bass"), juce::dontSendNotification);
     ampKnobs[2].label.setText(tr("amp.middle"), juce::dontSendNotification);
@@ -595,9 +539,10 @@ void AmplifierView::rebuildGearBrowser()
     gearCards.clear();
     const auto q = gearSearchEditor.getText().trim().toLowerCase();
 
-    auto addCard = [this](const juce::String& label, GearCardButton::Kind kind, juce::Colour accent, bool active, std::function<void()> onClick)
+    auto addCard = [this](const juce::String& label, GearCardButton::Kind kind, int model, juce::Colour accent, bool active, std::function<void()> onClick)
     {
-        auto btn = std::make_unique<GearCardButton>(label, kind, accent);
+        auto btn = std::make_unique<GearCardButton>(label, kind, model, accent);
+        btn->dragId = juce::String(static_cast<int>(kind)) + ":" + juce::String(model);
         btn->setToggleState(active, juce::dontSendNotification);
         btn->onClick = std::move(onClick);
         gearGridContainer.addAndMakeVisible(*btn);
@@ -624,7 +569,7 @@ void AmplifierView::rebuildGearBrowser()
             const auto title = tr(keys[i]);
             if (q.isEmpty() || title.toLowerCase().contains(q))
             {
-                addCard(title, GearCardButton::Kind::Amp, cols[i], i == cur, [this, i]
+                addCard(title, GearCardButton::Kind::Amp, i, cols[i], i == cur, [this, i]
                 {
                     audioEngine.getAmplifier().setModel(static_cast<AmpModel>(i));
                     setStageMode(StageMode::AmpHead);
@@ -642,7 +587,7 @@ void AmplifierView::rebuildGearBrowser()
             if (q.isEmpty() || title.toLowerCase().contains(q))
             {
                 const juce::Colour col = (i % 3 == 0) ? Theme::accentOrange : (i % 3 == 1 ? juce::Colour(0xFF2E7D32) : juce::Colour(0xFF1E5F9E));
-                addCard("+ " + title, GearCardButton::Kind::Pedal, col, false, [this, i]
+                addCard("+ " + title, GearCardButton::Kind::Pedal, i, col, false, [this, i]
                 {
                     selectedChainIndex = audioEngine.getEffectsChain().addEffect(static_cast<EffectType>(i));
                     setStageMode(StageMode::Pedalboard);
@@ -666,7 +611,7 @@ void AmplifierView::rebuildGearBrowser()
             const auto title = tr(cabKeys[i]);
             if (q.isEmpty() || title.toLowerCase().contains(q))
             {
-                addCard(title, GearCardButton::Kind::Cab, Theme::accentOrange, i == cur, [this, i]
+                addCard(title, GearCardButton::Kind::Cab, i, Theme::accentOrange, i == cur, [this, i]
                 {
                     audioEngine.getCabinet().selectBuiltinCabinet(static_cast<BuiltinCabinet>(i));
                     setStageMode(StageMode::CabinetMixer);
@@ -735,7 +680,7 @@ void AmplifierView::rebuildPedalboard()
 
     const int pedalW = 148;
     const int gap = 12;
-    const int viewH = juce::jmax(220, pedalboardViewport.getHeight() - 12);
+    const int viewH = 420;
     const int totalW = juce::jmax(pedalboardViewport.getWidth(), n * (pedalW + gap) + gap);
     pedalboardContainer.setSize(totalW, viewH);
 
@@ -756,7 +701,10 @@ void AmplifierView::rebuildSignalFlow()
     for (int i = 0; i < n; ++i)
     {
         auto* fx = chain.getEffect(i);
-        auto btn = std::make_unique<juce::TextButton>(tr(fx->getNameKey()));
+        auto btn = std::make_unique<GearCardButton>(tr(fx->getNameKey()), GearCardButton::Kind::Pedal,
+                                                    static_cast<int>(fx->getType()), Theme::accentOrange);
+        btn->isChainNode = true;
+        btn->dragId = "chain:" + juce::String(i);
         btn->setToggleState(!fx->isBypassed(), juce::dontSendNotification);
         btn->onClick = [this, i]
         {
@@ -812,6 +760,12 @@ void AmplifierView::refreshFromEngine()
 
     const auto& amp = audioEngine.getAmplifier();
     ampBypassBtn.setToggleState(amp.isBypassed(), juce::dontSendNotification);
+    ampDynamicsBtn.setToggleState(amp.getDynamicMode(), juce::dontSendNotification);
+    auto& branch = audioEngine.getParallelRig();
+    parallelControls.enable.setToggleState(branch.isEnabled(), juce::dontSendNotification);
+    parallelControls.amp.setSelectedItemIndex(static_cast<int>(branch.getAmp().getModel()), juce::dontSendNotification);
+    parallelControls.cab.setSelectedItemIndex(branch.getCab(), juce::dontSendNotification);
+    parallelControls.blend.setValue(branch.getMix(), juce::dontSendNotification);
     ampKnobs[0].slider.setValue(amp.getGain(), juce::dontSendNotification);
     ampKnobs[1].slider.setValue(amp.getBass(), juce::dontSendNotification);
     ampKnobs[2].slider.setValue(amp.getMiddle(), juce::dontSendNotification);
@@ -998,12 +952,20 @@ void AmplifierView::paint(juce::Graphics& g)
         g.setColour(Theme::borderStrong);
         g.drawRoundedRectangle(cabBox, 8.0f, 2.0f);
 
-        auto draw3dCone = [&g](juce::Rectangle<float> r)
+        const int selected = audioEngine.getCabinet().getMicSpeaker();
+        int speakerIndex = 0;
+        speakerBounds.fill({});
+        auto draw3dCone = [&g, this, selected, &speakerIndex](juce::Rectangle<float> r)
         {
-            g.setColour(juce::Colour(0xFF14161B));
+            speakerBounds[static_cast<size_t>(speakerIndex)] = r;
+            const bool active = speakerIndex++ == selected;
+            const auto center = r.getCentre();
+            juce::ColourGradient cone(juce::Colour(0xff282b2d), center.x, center.y,
+                                      juce::Colour(0xff090a0b), r.getRight(), r.getBottom(), true);
+            g.setGradientFill(cone);
             g.fillEllipse(r);
-            g.setColour(juce::Colour(0xFF2B303A));
-            g.drawEllipse(r.reduced(2.0f), 2.5f);
+            g.setColour(active ? Theme::accentOrange : juce::Colour(0xff41454a));
+            g.drawEllipse(r.reduced(2.0f), active ? 2.5f : 1.5f);
             g.setColour(juce::Colour(0xFF1C2027));
             g.fillEllipse(r.reduced(r.getWidth() * 0.14f));
             g.setColour(juce::Colour(0xFF0D0F12));
@@ -1011,20 +973,21 @@ void AmplifierView::paint(juce::Graphics& g)
         };
 
         const auto cabType = audioEngine.getCabinet().getSelectedCabinet();
-        if (cabType <= BuiltinCabinet::Cab1x12Alnico)
+        const int speakers = CabinetSimulator::speakerCount(cabType);
+        if (speakers == 1)
         {
             const float sz = juce::jmin(cabBox.getWidth(), cabBox.getHeight()) * 0.76f;
             draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() - sz * 0.5f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
         }
-        else if (cabType <= BuiltinCabinet::Cab2x12Jazz)
+        else if (speakers == 2)
         {
-            const float sz = cabBox.getHeight() * 0.65f;
+            const float sz = juce::jmin(cabBox.getHeight() * 0.65f, (cabBox.getWidth() - 16.0f) * 0.5f);
             draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() - sz - 4.0f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
             draw3dCone(juce::Rectangle<float>(cabBox.getCentreX() + 4.0f, cabBox.getCentreY() - sz * 0.5f, sz, sz));
         }
         else
         {
-            const float sz = cabBox.getHeight() * 0.43f;
+            const float sz = juce::jmin(cabBox.getHeight() * 0.43f, (cabBox.getWidth() - 16.0f) * 0.5f);
             for (int row = 0; row < 2; ++row)
                 for (int col = 0; col < 2; ++col)
                 {
@@ -1037,12 +1000,14 @@ void AmplifierView::paint(juce::Graphics& g)
         // Interactive 3D Microphone Capsule & Stand
         const float ax = audioEngine.getCabinet().getMicAxis();
         const float dt = audioEngine.getCabinet().getMicDistance();
-        const float micX = cabBox.getCentreX() + ax * (cabBox.getWidth() * 0.36f);
-        const float micY = cabBox.getCentreY() + dt * (cabBox.getHeight() * 0.34f);
+        const auto speaker = speakerBounds[static_cast<size_t>(selected)];
+        const auto anchor = speaker.getCentre();
+        const float micX = anchor.x + ax * speaker.getWidth() * 0.45f;
+        const float micY = anchor.y + dt * speaker.getHeight() * 0.45f;
 
         // Sound cone / laser grid
         g.setColour(Theme::accentOrange.withAlpha(0.28f));
-        g.drawLine(micX, micY, cabBox.getCentreX(), cabBox.getCentreY(), 1.5f);
+        g.drawLine(micX, micY, anchor.x, anchor.y, 1.5f);
 
         // Mic stand pole
         g.setColour(juce::Colour(0xFF7D8590));
@@ -1114,12 +1079,10 @@ void AmplifierView::paint(juce::Graphics& g)
     g.setColour(Theme::borderSubtle);
     g.drawRoundedRectangle(flowBox, 8.0f, 1.0f);
 
-    const float cy = flowBox.getCentreY();
-    g.setColour(Theme::accentOrange.withAlpha(0.85f));
-    g.drawLine(flowBox.getX() + 18.0f, cy, flowBox.getRight() - 18.0f, cy, 2.5f);
+    if (audioEngine.getParallelRig().isEnabled())
+        ParallelControls::drawBranch(g, flowBox.withTrimmedTop(flowBox.getHeight() - 21.0f).reduced(18.0f, 0.0f));
+    drawGearCable(g, flowBox.reduced(18.0f, 0.0f));
 
-    g.setColour(juce::Colour(0xFF2B7DE9).withAlpha(0.45f));
-    g.drawLine(flowBox.getX() + 36.0f, cy + 28.0f, flowBox.getRight() - 36.0f, cy + 28.0f, 2.0f);
 
     // Transport / Backing Track / Recording Studio Bar
     g.setColour(Theme::bgPanel);
@@ -1187,21 +1150,33 @@ void AmplifierView::resized()
     area.removeFromBottom(6);
 
     // Bottom Signal Flow Nodes
-    auto flowBox = area.removeFromBottom(112).reduced(16, 12);
+    chainDropArea = area.removeFromBottom(112);
+    auto flowBox = chainDropArea.reduced(16, 12);
     area.removeFromBottom(6);
 
-    const int nodeW = 92;
+    const int nodes = static_cast<int>(flowPedalButtons.size()) + 2;
+    const int gap = 5;
+    const int nodeW = juce::jlimit(16, 108, (flowBox.getWidth() - gap * (nodes - 1)) / nodes);
     const int nodeH = 44;
     const int ny = flowBox.getCentreY() - nodeH / 2;
-    int nx = flowBox.getX() + 10;
-    for (auto& pb : flowPedalButtons)
+    int nx = flowBox.getX();
+    const auto place = [&](juce::Button& button)
     {
-        if (nx + nodeW > flowBox.getRight() - 210) break;
-        pb->setBounds(nx, ny, nodeW, nodeH);
-        nx += nodeW + 10;
-    }
-    flowAmpBtn.setBounds(flowBox.getRight() - 210, ny, 100, nodeH);
-    flowCabBtn.setBounds(flowBox.getRight() - 102, ny, 96, nodeH);
+        button.setBounds(nx, ny, nodeW, nodeH);
+        nx += nodeW + gap;
+    };
+    auto& chain = audioEngine.getEffectsChain();
+    const auto placeStage = [&](EffectStage stage)
+    {
+        for (size_t i = 0; i < flowPedalButtons.size(); ++i)
+            if (const auto* fx = chain.getEffect(static_cast<int>(i)); fx != nullptr && fx->getStage() == stage)
+                place(*flowPedalButtons[i]);
+    };
+    placeStage(EffectStage::Input);
+    place(flowAmpBtn);
+    placeStage(EffectStage::Loop);
+    place(flowCabBtn);
+    placeStage(EffectStage::Rack);
 
     // Upper Stage Area
     if (stageMode == StageMode::AmpHead)
@@ -1210,6 +1185,11 @@ void AmplifierView::resized()
         auto topSwitch = head.removeFromTop(28);
         ampPrevBtn.setBounds(topSwitch.removeFromLeft(30));
         ampNextBtn.setBounds(topSwitch.removeFromRight(30));
+        topSwitch.removeFromRight(8);
+        ampDynamicsBtn.setBounds(topSwitch.removeFromRight(106));
+        parallelControls.setBounds(topSwitch.withSizeKeepingCentre(juce::jmin(405, topSwitch.getWidth()), topSwitch.getHeight()));
+        auto namRow = head.removeFromTop(28);
+        namControls.setBounds(namRow.withSizeKeepingCentre(juce::jmin(440, namRow.getWidth()), namRow.getHeight()));
 
         head.removeFromTop(head.getHeight() * 0.45f);
         auto plate = head.reduced(56, 4);
@@ -1232,7 +1212,7 @@ void AmplifierView::resized()
         const int n = static_cast<int>(pedalComponents.size());
         const int pedalW = 148;
         const int gap = 12;
-        const int viewH = juce::jmax(220, floor.getHeight() - 12);
+        const int viewH = 420;
         const int totalW = juce::jmax(floor.getWidth(), n * (pedalW + gap) + gap);
         pedalboardContainer.setSize(totalW, viewH);
         int x = gap;
@@ -1288,10 +1268,82 @@ void AmplifierView::resized()
     }
 }
 
+bool AmplifierView::isInterestedInDragSource(const SourceDetails& details)
+{
+    return dynamic_cast<GearCardButton*>(details.sourceComponent.get()) != nullptr;
+}
+
+void AmplifierView::itemDropped(const SourceDetails& details)
+{
+    if (!chainDropArea.contains(details.localPosition) || !isInterestedInDragSource(details))
+        return;
+
+    const auto id = details.description.toString();
+    const int model = id.fromFirstOccurrenceOf(":", false, false).getIntValue();
+    auto& chain = audioEngine.getEffectsChain();
+    const int x = details.localPosition.x;
+    const auto stage = x < flowAmpBtn.getBounds().getCentreX() ? EffectStage::Input
+                     : x < flowCabBtn.getBounds().getCentreX() ? EffectStage::Loop
+                                                              : EffectStage::Rack;
+    int boundary = chain.getNumEffects();
+    for (size_t index = 0; index < flowPedalButtons.size(); ++index)
+    {
+        const auto* fx = chain.getEffect(static_cast<int>(index));
+        if (fx == nullptr || fx->getStage() != stage)
+            continue;
+        if (x < flowPedalButtons[index]->getBounds().getCentreX())
+        {
+            boundary = static_cast<int>(index);
+            break;
+        }
+        boundary = static_cast<int>(index) + 1;
+    }
+    if (id.startsWith("chain:"))
+    {
+        const int destination = boundary > model ? boundary - 1 : boundary;
+        if (chain.moveEffect(model, destination, stage))
+        {
+            selectedChainIndex = destination;
+            rebuildPedalboard();
+            rebuildSignalFlow();
+        }
+        return;
+    }
+    switch (static_cast<GearCardButton::Kind>(id.getIntValue()))
+    {
+        case GearCardButton::Kind::Amp:
+            audioEngine.getAmplifier().setModel(static_cast<AmpModel>(model));
+            setStageMode(StageMode::AmpHead);
+            break;
+        case GearCardButton::Kind::Cab:
+            audioEngine.getCabinet().selectBuiltinCabinet(static_cast<BuiltinCabinet>(model));
+            setStageMode(StageMode::CabinetMixer);
+            break;
+        case GearCardButton::Kind::Pedal:
+        {
+            const int added = chain.addEffect(static_cast<EffectType>(model));
+            selectedChainIndex = juce::jmin(boundary, added);
+            chain.moveEffect(added, selectedChainIndex, stage);
+            setStageMode(StageMode::Pedalboard);
+            break;
+        }
+    }
+    refreshFromEngine();
+}
+
 void AmplifierView::mouseDown(const juce::MouseEvent& e)
 {
-    if (stageMode == StageMode::CabinetMixer && cab3dStageRect.contains(e.position))
-        handleMicStageDrag(e.position);
+    if (stageMode != StageMode::CabinetMixer || !cab3dStageRect.contains(e.position))
+        return;
+    for (size_t i = 0; i < speakerBounds.size(); ++i)
+    {
+        if (!speakerBounds[i].contains(e.position))
+            continue;
+        audioEngine.getCabinet().setMicSpeaker(static_cast<int>(i));
+        repaint();
+        return;
+    }
+    handleMicStageDrag(e.position);
 }
 
 void AmplifierView::mouseDrag(const juce::MouseEvent& e)
@@ -1302,15 +1354,17 @@ void AmplifierView::mouseDrag(const juce::MouseEvent& e)
 
 void AmplifierView::handleMicStageDrag(juce::Point<float> pos)
 {
-    auto cabBox = cab3dStageRect.reduced(28.0f, 22.0f);
-    const float ax = juce::jlimit(0.0f, 1.0f, (pos.x - cabBox.getCentreX()) / (cabBox.getWidth() * 0.36f));
-    const float dt = juce::jlimit(0.0f, 1.0f, (pos.y - cabBox.getCentreY()) / (cabBox.getHeight() * 0.34f));
+    const auto speaker = speakerBounds[static_cast<size_t>(audioEngine.getCabinet().getMicSpeaker())];
+    if (speaker.isEmpty())
+        return;
+    const float ax = juce::jlimit(0.0f, 1.0f, (pos.x - speaker.getCentreX()) / (speaker.getWidth() * 0.45f));
+    const float dt = juce::jlimit(0.0f, 1.0f, (pos.y - speaker.getCentreY()) / (speaker.getHeight() * 0.45f));
 
     audioEngine.getCabinet().setMicAxis(ax);
     audioEngine.getCabinet().setMicDistance(dt);
     micAxisKnob.slider.setValue(ax * 100.0, juce::dontSendNotification);
     micDistKnob.slider.setValue(dt * 100.0, juce::dontSendNotification);
-    liveReadoutLabel.setText("Mic: " + juce::String(ax * 100.0f, 0) + "% / " + juce::String(dt * 100.0f, 0) + "%",
+    liveReadoutLabel.setText("Mic: " + juce::String(ax * 100.0f, 1) + "% / " + juce::String(dt * 100.0f, 1) + "%",
                              juce::dontSendNotification);
     repaint();
 }

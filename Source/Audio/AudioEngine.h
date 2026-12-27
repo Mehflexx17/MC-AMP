@@ -4,6 +4,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Amplifier/AmplifierEngine.h"
 #include "Cabinet/CabinetSimulator.h"
+#include "DSP/ParallelRig.h"
 #include "Effects/EffectsChain.h"
 #include "DSP/TunerEngine.h"
 #include <atomic>
@@ -12,6 +13,8 @@
 
 namespace mcamp
 {
+
+class NamStage;
 
 class AudioEngine : public juce::AudioIODeviceCallback,
                     public juce::ChangeListener
@@ -28,9 +31,14 @@ public:
 
     AmplifierEngine& getAmplifier() noexcept { return amplifier; }
     const AmplifierEngine& getAmplifier() const noexcept { return amplifier; }
+    void selectNam(juce::String path);
+    juce::String getNamPath() const;
+    juce::String getNamStatus() const;
 
     CabinetSimulator& getCabinet() noexcept { return cabinet; }
     const CabinetSimulator& getCabinet() const noexcept { return cabinet; }
+    ParallelRig& getParallelRig() noexcept { return parallelRig; }
+    const ParallelRig& getParallelRig() const noexcept { return parallelRig; }
 
     EffectsChain& getEffectsChain() noexcept { return effectsChain; }
     const EffectsChain& getEffectsChain() const noexcept { return effectsChain; }
@@ -111,7 +119,9 @@ private:
     juce::AudioDeviceManager deviceManager;
 
     AmplifierEngine amplifier;
+    std::unique_ptr<NamStage> namStage;
     CabinetSimulator cabinet;
+    ParallelRig parallelRig;
     EffectsChain effectsChain;
     TunerEngine tuner;
     std::vector<float> workBufL;

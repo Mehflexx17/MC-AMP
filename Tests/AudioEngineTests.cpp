@@ -40,6 +40,15 @@ public:
         expect(engine.getOutputLevelL() > 0.35f);
         expect(!engine.isInputClipping());
 
+        beginTest("Right-only input reaches a mono output");
+        std::fill(inL.begin(), inL.end(), 0.0f);
+        float* monoOut[] = { outL.data() };
+        engine.audioDeviceIOCallbackWithContext(inPtrs, 2, monoOut, 1, numSamples, ctx);
+        expectWithinAbsoluteError(outL[0], 0.2f, 0.001f);
+        const float* sparseInputs[] = { nullptr, inR.data() };
+        engine.audioDeviceIOCallbackWithContext(sparseInputs, 2, monoOut, 1, numSamples, ctx);
+        expectWithinAbsoluteError(outL[0], 0.4f, 0.001f);
+
         beginTest("Clipping detection at >= 0.99");
         std::fill(inL.begin(), inL.end(), 1.0f);
         engine.setMasterVolume(1.0f);
@@ -47,6 +56,48 @@ public:
         expect(engine.isInputClipping());
         engine.resetClipIndicators();
         expect(!engine.isInputClipping());
+
+        beginTest("Cabinet B IR applies a generated WAV impulse and preserves its delay");
+        {
+            juce::TemporaryFile fixture(".wav");
+            auto stream = fixture.getFile().createOutputStream();
+            juce::WavAudioFormat format;
+            std::unique_ptr<juce::AudioFormatWriter> writer(stream
+                ? format.createWriterFor(stream.get(), 48000.0, 1, 24, {}, 0) : nullptr);
+            if (writer != nullptr)
+            {
+                stream.release();
+                juce::AudioBuffer<float> impulse(1, 64);
+                impulse.clear();
+                impulse.setSample(0, 12, 0.5f);
+                expect(writer->writeFromAudioSampleBuffer(impulse, 0, 64));
+                writer.reset();
+
+                ParallelCabinetIr ir;
+                ir.prepare(48000.0, numSamples);
+                ir.select(fixture.getFile().getFullPathName());
+                const auto fileName = fixture.getFile().getFileName();
+                for (int attempt = 0; attempt < 200 && ir.getStatus() != fileName; ++attempt)
+                    juce::Thread::sleep(5);
+                expectEquals(ir.getStatus(), fileName);
+                juce::AudioBuffer<float> block(2, numSamples);
+                for (int i = 0; i < 12; ++i)
+                {
+                    block.clear();
+                    std::fill(outL.begin(), outL.end(), 0.0f);
+                    std::fill(outR.begin(), outR.end(), 0.0f);
+                    ir.process(juce::dsp::AudioBlock<float>(block), outL.data(), outR.data(), numSamples);
+                }
+                block.clear();
+                block.setSample(0, 0, 1.0f);
+                block.setSample(1, 0, 1.0f);
+                ir.process(juce::dsp::AudioBlock<float>(block), outL.data(), outR.data(), numSamples);
+                expectWithinAbsoluteError(outL[0], 0.0f, 0.001f);
+                expect(std::abs(outL[12]) > 0.01f && std::abs(outR[12]) > 0.01f);
+            }
+            else
+                expect(false, "Could not create the WAV fixture");
+        }
 
         beginTest("ASIO device type scan does not crash");
         if (auto asioType = createWindowsAsioDeviceType())

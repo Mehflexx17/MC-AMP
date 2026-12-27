@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MC_AMP VERSION 1.8.0 LANGUAGES C CXX)
+project(MC_AMP VERSION 1.8.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,6 +14,9 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
 # Add JUCE
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMakeLists.txt")
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND MSVC)
+        include(cmake/JuceClangCompatibility.cmake)
+    endif()
     add_subdirectory(external/JUCE)
 else()
     message(FATAL_ERROR "JUCE not found in external/JUCE. Please clone JUCE 8 into external/JUCE.")
@@ -77,6 +80,17 @@ if(WIN32)
 endif()
 
 # Standalone GUI Application
+set(MC_AMP_PEDAL_ART)
+foreach(index RANGE 0 17)
+    if(index LESS 10)
+        set(index "0${index}")
+    endif()
+    list(APPEND MC_AMP_PEDAL_ART "Assets/Blender/pedal_${index}.png")
+endforeach()
+file(GLOB STUDIO_ART CONFIGURE_DEPENDS "Assets/Studio/*.png")
+juce_add_binary_data(MC_AMP_GearArt NAMESPACE GearArt HEADER_NAME GearArt.h
+    SOURCES ${STUDIO_ART} Assets/Blender/amp.png Assets/Blender/cabinet.png ${MC_AMP_PEDAL_ART})
+
 juce_add_gui_app(MC_AMP
     PRODUCT_NAME "MC AMP"
     COMPANY_NAME "MC AMP Open Source"
@@ -85,6 +99,15 @@ juce_add_gui_app(MC_AMP
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mca_icon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mca_icon.png"
 )
+
+if(WIN32)
+    # JUCE's resource rule does not depend on its version metadata input.
+    # Refresh the generated resource when CMake configures the application.
+    get_target_property(mcamp_info MC_AMP JUCE_INFO_FILE)
+    get_target_property(mcamp_generated MC_AMP JUCE_GENERATED_SOURCES_DIRECTORY)
+    add_custom_command(OUTPUT "${mcamp_generated}/MC_AMP_resources.rc"
+        APPEND DEPENDS "${mcamp_info}")
+endif()
 
 target_sources(MC_AMP
     PRIVATE
@@ -105,6 +128,7 @@ target_sources(MC_AMP
 target_link_libraries(MC_AMP
     PRIVATE
         MC_AMP_Core
+        MC_AMP_GearArt
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
@@ -117,6 +141,51 @@ target_compile_definitions(MC_AMP
 )
 
 # Automated Tests
+include(FetchContent)
+FetchContent_Declare(mcamp_nam
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG 98e6836298529c130241c3a54fc990a2c841f3ec
+    GIT_SUBMODULES Dependencies/eigen
+    SOURCE_SUBDIR mcamp-no-upstream-targets
+)
+FetchContent_MakeAvailable(mcamp_nam)
+file(GLOB_RECURSE MC_AMP_NAM_SOURCES CONFIGURE_DEPENDS "${mcamp_nam_SOURCE_DIR}/NAM/*.cpp")
+add_library(MC_AMP_NAM OBJECT ${MC_AMP_NAM_SOURCES})
+target_include_directories(MC_AMP_NAM SYSTEM PUBLIC
+    "${mcamp_nam_SOURCE_DIR}/NAM"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/eigen"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
+target_compile_definitions(MC_AMP_NAM PUBLIC NOMINMAX NAM_SAMPLE_FLOAT)
+set_source_files_properties(Source/Audio/AudioEngine.cpp PROPERTIES
+    COMPILE_DEFINITIONS "NOMINMAX;NAM_SAMPLE_FLOAT"
+    INCLUDE_DIRECTORIES "${mcamp_nam_SOURCE_DIR}/NAM;${mcamp_nam_SOURCE_DIR}/Dependencies/eigen;${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
+target_sources(MC_AMP PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
+if(MSVC)
+    target_compile_options(MC_AMP_NAM PRIVATE /EHsc)
+endif()
+
+juce_add_plugin(MC_AMP_FX
+    COMPANY_NAME "MC AMP Open Source"
+    BUNDLE_ID "org.mcamp.fx"
+    PLUGIN_MANUFACTURER_CODE McAo
+    PLUGIN_CODE McFx
+    PRODUCT_NAME "MC AMP FX"
+    FORMATS VST3 Standalone
+    NEEDS_MIDI_INPUT TRUE
+    VST3_CATEGORIES Fx
+)
+target_sources(MC_AMP_FX PRIVATE Source/Plugin/PluginProcessor.cpp)
+target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core MC_AMP_GearArt juce::juce_audio_processors juce::juce_audio_utils)
+target_include_directories(MC_AMP_FX SYSTEM PRIVATE
+    "${mcamp_nam_SOURCE_DIR}/NAM"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/eigen"
+    "${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
+target_compile_definitions(MC_AMP_FX PRIVATE NOMINMAX NAM_SAMPLE_FLOAT)
+target_sources(MC_AMP_FX_Standalone PRIVATE Source/Plugin/StudioApplication.cpp $<TARGET_OBJECTS:MC_AMP_NAM>)
+target_compile_definitions(MC_AMP_FX_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
+target_sources(MC_AMP_FX_VST3 PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
+target_compile_definitions(MC_AMP_FX PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0)
+
 enable_testing()
 add_executable(MC_AMP_Tests
     Tests/TestMain.cpp
@@ -125,11 +194,16 @@ add_executable(MC_AMP_Tests
     Tests/AudioEngineTests.cpp
     Tests/DspTests.cpp
     Tests/MidiAndPresetTests.cpp
+    Tests/NamStageTests.cpp
 )
 
 target_link_libraries(MC_AMP_Tests
     PRIVATE
         MC_AMP_Core
 )
+target_sources(MC_AMP_Tests PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
+set_source_files_properties(Tests/NamStageTests.cpp PROPERTIES
+    COMPILE_DEFINITIONS "NOMINMAX;NAM_SAMPLE_FLOAT"
+    INCLUDE_DIRECTORIES "${mcamp_nam_SOURCE_DIR}/NAM;${mcamp_nam_SOURCE_DIR}/Dependencies/eigen;${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
 
 add_test(NAME MC_AMP_UnitTests COMMAND MC_AMP_Tests)

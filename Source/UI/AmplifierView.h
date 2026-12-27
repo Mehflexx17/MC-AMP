@@ -1,4 +1,7 @@
 #pragma once
+#include "ParallelControls.h"
+#include "NamControls.h"
+#include "GearCardButton.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Audio/AudioEngine.h"
@@ -12,6 +15,8 @@ namespace mcamp
 {
 
 class AmplifierView : public juce::Component,
+                      public juce::DragAndDropContainer,
+                      public juce::DragAndDropTarget,
                       public juce::ChangeListener,
                       private juce::Timer
 {
@@ -26,6 +31,8 @@ public:
     void resized() override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
+    bool isInterestedInDragSource(const SourceDetails& details) override;
+    void itemDropped(const SourceDetails& details) override;
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
     void refreshFromEngine();
@@ -47,6 +54,8 @@ private:
     StageMode stageMode = StageMode::AmpHead;
     GearTab gearTab = GearTab::Amps;
     juce::Rectangle<float> cab3dStageRect;
+    std::array<juce::Rectangle<float>, 4> speakerBounds;
+    juce::Rectangle<int> chainDropArea;
 
     // Top-left preset & stage switcher strip inside Studio
     juce::ComboBox presetCombo;
@@ -61,6 +70,9 @@ private:
     juce::TextButton ampPrevBtn { "<" };
     juce::TextButton ampNextBtn { ">" };
     juce::TextButton ampBypassBtn;
+    juce::TextButton ampDynamicsBtn;
+    ParallelControls parallelControls;
+    NamControls namControls;
     struct KnobUnit
     {
         juce::Label label;
@@ -98,9 +110,9 @@ private:
     juce::Label recTimerLabel;
 
     // Bottom: Visual Signal Chain Routing Strip
-    std::vector<std::unique_ptr<juce::TextButton>> flowPedalButtons;
-    juce::TextButton flowAmpBtn;
-    juce::TextButton flowCabBtn;
+    std::vector<std::unique_ptr<juce::Button>> flowPedalButtons;
+    GearCardButton flowAmpBtn { "Amp", GearCardButton::Kind::Amp, 0, Theme::accentOrange };
+    GearCardButton flowCabBtn { "Cab", GearCardButton::Kind::Cab, 0, Theme::accentOrange };
 
     // Right Sidebar: Gear Browser (Search + Tabs + 2-col visual cards)
     juce::TextEditor gearSearchEditor;

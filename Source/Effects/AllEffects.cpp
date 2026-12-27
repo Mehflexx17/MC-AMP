@@ -618,46 +618,55 @@ void VolumeEffect::process(float* left, float* right, int numSamples) noexcept
 WahEffect::WahEffect() : EffectBase(EffectType::Wah)
 {
     addParam("position", "Pedal", "",  0.0f, 1.0f, 0.50f, 0.02f);
-    addParam("auto",     "Auto",  "",  0.0f, 1.0f, 0.35f, 0.02f);
+    addParam("auto",     "Auto",  "",  0.0f, 1.0f, 0.0f, 0.02f);
     addParam("q",        "Q",     "",  1.2f, 6.0f, 2.8f,  0.1f);
     addParam("mix",      "Mix",   "",  0.0f, 1.0f, 0.90f, 0.02f);
 }
 
-void WahEffect::prepare(double sr, int) { sampleRate = sr > 0.0 ? sr : 48000.0; reset(); }
-void WahEffect::reset() { bpFilter[0].reset(); bpFilter[1].reset(); env = 0.0f; }
+void WahEffect::prepare(double sr, int blockSize)
+{
+    sampleRate = sr > 0.0 ? sr : 48000.0;
+    sweepFilter.prepare({sampleRate, static_cast<juce::uint32>(juce::jmax(1, blockSize)), 2});
+    sweepFilter.setType(juce::dsp::StateVariableTPTFilterType::bandpass);
+    pedalPosition.reset(sampleRate, 0.012);
+    reset();
+}
+
+void WahEffect::reset()
+{
+    sweepFilter.reset();
+    pedalPosition.setCurrentAndTargetValue(params[0].get());
+    env = 0.0f;
+}
 
 void WahEffect::process(float* left, float* right, int numSamples) noexcept
 {
-    if (isBypassed() || left == nullptr) return;
-    const float basePos = params[0].get();
-    const float autoAmt = params[1].get();
-    const float q = params[2].get();
-    const float mix = params[3].get();
+    if (isBypassed() || left == nullptr)
+        return;
 
-    const float att = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.010f));
-    const float rel = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.110f));
+    pedalPosition.setTargetValue(params[0].get());
+    const float autoAmount = params[1].get();
+    const float mix = params[3].get();
+    sweepFilter.setResonance(params[2].get());
+    const float attack = std::exp(-1.0f / static_cast<float>(sampleRate * 0.010));
+    const float release = std::exp(-1.0f / static_cast<float>(sampleRate * 0.110));
 
     for (int i = 0; i < numSamples; ++i)
     {
         const float peak = juce::jmax(std::abs(left[i]), right != nullptr ? std::abs(right[i]) : 0.0f);
-        const float coeff = (peak > env) ? att : rel;
-        env = dsp::flushDenormal(peak + coeff * (env - peak));
+        env = dsp::flushDenormal(peak + (peak > env ? attack : release) * (env - peak));
+        const float position = juce::jlimit(0.0f, 1.0f, pedalPosition.getNextValue() + env * autoAmount * 2.2f);
+        const float cutoff = 425.0f * std::pow(2200.0f / 425.0f, position);
+        sweepFilter.setCutoffFrequency(juce::jmin(cutoff, static_cast<float>(sampleRate * 0.45)));
 
-        const float sweep = juce::jlimit(0.0f, 1.0f, basePos + env * autoAmt * 2.2f);
-        const float freq = 380.0f + sweep * sweep * 1720.0f;
-
-        // Smooth peaking resonance preserves guitar body while delivering classic vocal wah sweep
-        bpFilter[0].setPeaking(sampleRate, freq, q, 14.0f);
-        bpFilter[1].setPeaking(sampleRate, freq, q, 14.0f);
-
-        const float wetL = bpFilter[0].process(left[i]) * 0.72f;
-        left[i] = juce::jlimit(-1.0f, 1.0f, left[i] * (1.0f - mix) + wetL * mix);
-
-        if (right != nullptr)
+        auto apply = [&](float sample, int channel)
         {
-            const float wetR = bpFilter[1].process(right[i]) * 0.72f;
-            right[i] = juce::jlimit(-1.0f, 1.0f, right[i] * (1.0f - mix) + wetR * mix);
-        }
+            const float wet = 0.38f * sweepFilter.processSample(channel, sample) + 0.21f * sample;
+            return juce::jlimit(-1.0f, 1.0f, sample + mix * (wet - sample));
+        };
+        left[i] = apply(left[i], 0);
+        if (right != nullptr)
+            right[i] = apply(right[i], 1);
     }
 }
 

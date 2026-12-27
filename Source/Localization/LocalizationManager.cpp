@@ -161,6 +161,7 @@ void LocalizationManager::initializeDictionaries()
     add("amp.treble", "Treble", "Treble");
     add("amp.presence", "Presence", "Presence");
     add("amp.master", "Master", "Master");
+    add("amp.dynamics", "Dinamik Amfi", "Dynamic Amp");
     add("cab.title", "Kabin Simülasyonu", "Cabinet Simulation");
     add("cab.model", "Kabin Modeli", "Cabinet Model");
     add("cab.load_ir", "IR Dosyası Yükle (.wav)", "Load IR File (.wav)");
@@ -307,6 +308,7 @@ void LocalizationManager::initializeDictionaries()
     add("err.preset_invalid", "Geçersiz veya bozuk preset dosyası.", "Invalid or corrupted preset file.");
     add("err.ir_load", "IR dosyası yüklenemedi: {0}", "Failed to load IR file: {0}");
     add("msg.preset_saved", "Preset kaydedildi: {0}", "Preset saved: {0}");
+    add("preset.at_import", "Desteklenen ayarlar yaklaşık olarak aktarıldı.", "Supported settings imported approximately.");
     add("msg.settings_saved", "Ayarlar kaydedildi.", "Settings saved.");
 }
 

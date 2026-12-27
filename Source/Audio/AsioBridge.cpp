@@ -31,6 +31,22 @@ constexpr ASIOSampleType ASIOSTInt24LSB   = 17;
 constexpr ASIOSampleType ASIOSTInt32LSB   = 18;
 constexpr ASIOSampleType ASIOSTFloat32LSB = 19;
 constexpr ASIOSampleType ASIOSTFloat64LSB = 20;
+constexpr ASIOSampleType ASIOSTInt32LSB16 = 24;
+constexpr ASIOSampleType ASIOSTInt32LSB18 = 25;
+constexpr ASIOSampleType ASIOSTInt32LSB20 = 26;
+constexpr ASIOSampleType ASIOSTInt32LSB24 = 27;
+
+int validPcmBits(ASIOSampleType type) noexcept
+{
+    switch (type)
+    {
+        case ASIOSTInt32LSB16: return 16;
+        case ASIOSTInt32LSB18: return 18;
+        case ASIOSTInt32LSB20: return 20;
+        case ASIOSTInt32LSB24: return 24;
+        default: return 0;
+    }
+}
 
 struct ASIOSamples { unsigned long hi; unsigned long lo; };
 struct ASIOTimeStamp { unsigned long hi; unsigned long lo; };
@@ -230,7 +246,8 @@ public:
                 ASIOChannelInfo chInfo {};
                 chInfo.channel = i;
                 chInfo.isInput = ASIOTrue;
-                driver->getChannelInfo(&chInfo);
+                if (driver->getChannelInfo(&chInfo) != ASE_OK)
+                    return "Could not identify the ASIO input sample format.";
                 channelSampleTypes.push_back(chInfo.type);
             }
         }
@@ -248,7 +265,10 @@ public:
                 ASIOChannelInfo chInfo {};
                 chInfo.channel = i;
                 chInfo.isInput = ASIOFalse;
-                driver->getChannelInfo(&chInfo);
+                if (driver->getChannelInfo(&chInfo) != ASE_OK)
+                    return "Could not identify the ASIO output sample format.";
+                if ((chInfo.type < ASIOSTInt16LSB || chInfo.type > ASIOSTFloat64LSB) && validPcmBits(chInfo.type) == 0)
+                    return "Unsupported ASIO output sample format: " + juce::String(chInfo.type);
                 channelSampleTypes.push_back(chInfo.type);
             }
         }
@@ -556,6 +576,21 @@ private:
                 for (int i = 0; i < numSamples; ++i) dst[i] = static_cast<float>(s[i]);
                 break;
             }
+            case ASIOSTInt32LSB16:
+            case ASIOSTInt32LSB18:
+            case ASIOSTInt32LSB20:
+            case ASIOSTInt32LSB24:
+            {
+                const auto* samples = static_cast<const uint32_t*>(src);
+                const uint32_t sign = uint32_t{1} << (validPcmBits(type) - 1);
+                const uint32_t mask = (sign << 1) - 1;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const auto value = static_cast<int32_t>(((samples[i] & mask) ^ sign) - sign);
+                    dst[i] = static_cast<float>(value) / static_cast<float>(sign);
+                }
+                break;
+            }
             default:
                 std::memset(dst, 0, static_cast<size_t>(numSamples) * sizeof(float));
                 break;
@@ -602,6 +637,17 @@ private:
             {
                 auto* d = static_cast<double*>(dst);
                 for (int i = 0; i < numSamples; ++i) d[i] = static_cast<double>(src[i]);
+                break;
+            }
+            case ASIOSTInt32LSB16:
+            case ASIOSTInt32LSB18:
+            case ASIOSTInt32LSB20:
+            case ASIOSTInt32LSB24:
+            {
+                auto* samples = static_cast<int32_t*>(dst);
+                const auto maximum = static_cast<float>((uint32_t{1} << (validPcmBits(type) - 1)) - 1);
+                for (int i = 0; i < numSamples; ++i)
+                    samples[i] = static_cast<int32_t>(juce::jlimit(-1.0f, 1.0f, src[i]) * maximum);
                 break;
             }
             default:
