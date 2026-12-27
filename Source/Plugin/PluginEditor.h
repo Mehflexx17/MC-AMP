@@ -205,9 +205,9 @@ public:
         addAndMakeVisible(save);
         addAndMakeVisible(load);
         addAndMakeVisible(settingsButton);
-        addAndMakeVisible(updateButton);
-        addAndMakeVisible(detail);
-        addAndMakeVisible(routing);
+        addChildComponent(updateButton);
+        addChildComponent(detail);
+        addChildComponent(routing);
         save.onClick = [this] { presetDialog(true); };
         load.onClick = [this] { presetDialog(false); };
         updateButton.onClick = [this]
@@ -232,8 +232,11 @@ public:
         settingsButton.onClick = [this]
         {
             juce::PopupMenu menu;
-            menu.addItem(1, "Reset interface layout");
             if (openStudioDeviceSettings) menu.addItem(2, "Audio device settings");
+            menu.addItem(4, "Controls", true, detail.getToggleState());
+            if (stage == 0) menu.addItem(5, "B / NAM", true, routing.getToggleState());
+            menu.addSeparator();
+            menu.addItem(1, "Reset interface layout");
             menu.addItem(3, juce::String::fromUTF8("Güncelleme denetle (v") + juce::String(MC_AMP_VERSION_STR) + ")");
             menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&settingsButton),
                 [safe = juce::Component::SafePointer<PluginEditor>(this)](int choice)
@@ -241,10 +244,14 @@ public:
                     if (!safe) return;
                     if (choice == 2 && openStudioDeviceSettings) openStudioDeviceSettings();
                     if (choice == 3) safe->updateButton.triggerClick();
+                    if (choice == 4) safe->detail.triggerClick();
+                    if (choice == 5) safe->routing.triggerClick();
                     if (choice == 1)
                     {
                         safe->detail.setToggleState(false, juce::dontSendNotification);
                         safe->routing.setToggleState(false, juce::dontSendNotification);
+                        safe->parameters.state.setProperty("uiDetail", false, nullptr);
+                        safe->parameters.state.setProperty("uiRouting", false, nullptr);
                         safe->resized();
                     }
                 });
@@ -429,12 +436,9 @@ public:
         auto toolbar = railBounds.reduced(10, 7);
         load.setBounds(toolbar.removeFromLeft(54));
         save.setBounds(toolbar.removeFromLeft(54));
-        settingsButton.setBounds(toolbar.removeFromLeft(78).reduced(2, 0));
-        updateButton.setBounds(toolbar.removeFromLeft(78).reduced(2, 0));
+        settingsButton.setBounds(toolbar.removeFromLeft(40).reduced(2, 0));
         titleBounds = toolbar.removeFromLeft(juce::jmin(240, getWidth()/2 - 68 - toolbar.getX())).reduced(4, 0);
         input.setBounds(toolbar.removeFromRight(116));
-        routing.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
-        detail.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
         footer = area.removeFromBottom(43);
         auto bottom = footer.reduced(10, 8).withTrimmedTop(4);
         for (int i = 0; i < 2; ++i)
@@ -466,8 +470,6 @@ public:
         const bool board = pedalEditor.isVisible();
         const bool more = !board && detail.getToggleState();
         const bool showB = !board && stage == 0 && routing.getToggleState();
-        detail.setVisible(!board);
-        routing.setVisible(!board && stage == 0);
         parallel.setVisible(showB);
         namControls.setVisible(showB);
         controlBounds = area.withTop(area.getBottom() - (more ? 142 : 34));
@@ -1463,7 +1465,7 @@ private:
     std::array<float, 2> levels {};
     juce::Rectangle<int> footer, sidebar;
     juce::TextEditor search;
-    juce::TextButton save {"Save"}, load {"Open"}, settingsButton {"Settings"}, updateButton {"Update"}, detail {"Controls"}, routing {"B / NAM"};
+    juce::TextButton save {"Save"}, load {"Open"}, settingsButton {juce::String::fromUTF8("≡")}, updateButton {"Update"}, detail {"Controls"}, routing {"B / NAM"};
     juce::String presetName {"Default"};
     std::unique_ptr<juce::FileChooser> preset;
     juce::TooltipWindow tips {this, 450};
