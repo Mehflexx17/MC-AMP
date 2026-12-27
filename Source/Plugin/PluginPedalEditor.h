@@ -20,7 +20,20 @@ public:
                                                         type, Theme::accentOrange);
             node->setPedalboardStyle(true);
             node->dragId = juce::String(type);
-            node->onClick = [this, type] { select(type); };
+            node->onClick = [this, type]
+            {
+                if (selected == type)
+                {
+                    const auto id = PluginPedalRack::id(type, "bypass");
+                    auto* parameter = state.getParameter(id);
+                    parameter->beginChangeGesture();
+                    parameter->setValueNotifyingHost(parameter->getValue() < 0.5f ? 1.0f : 0.0f);
+                    parameter->endChangeGesture();
+                    refresh();
+                }
+                else
+                    select(type);
+            };
             addChildComponent(*node);
             nodes[static_cast<size_t>(type)] = std::move(node);
         }

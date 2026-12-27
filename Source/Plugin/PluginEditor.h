@@ -452,7 +452,7 @@ private:
         {
             const float x = parameters.getRawParameterValue(i == 0 ? "axis" : "secondAxis")->load();
             const float y = parameters.getRawParameterValue(i == 0 ? "distance" : "secondDistance")->load();
-            const auto point = juce::Point<float>(driver(i).x + x * radius,
+            const auto point = juce::Point<float>(driver(i).x + (x - 0.5f) * 2.0f * radius,
                 scene.getY() + scene.getHeight() * (0.12f + 0.76f*y));
             micPoints[i] = point;
             const float h = scene.getHeight() * 0.38f;
@@ -613,9 +613,12 @@ private:
         }
         if (draggingMic < 0 || radius <= 0)
             return;
-        auto delta = (event.position - anchor) / radius;
-        parameters.getParameter(draggingMic ? "secondAxis" : "axis")->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, delta.x));
-        parameters.getParameter(draggingMic ? "secondDistance" : "distance")->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, ((event.position.y-stageBounds.getY())/stageBounds.getHeight()-0.12f)/0.76f));
+        const auto axisValue = juce::jlimit(0.0f, 1.0f,
+            0.5f + (event.position.x - anchor.x) / juce::jmax(1.0f, radius * 2.0f));
+        const auto distanceValue = juce::jlimit(0.0f, 1.0f,
+            ((event.position.y-stageBounds.getY())/stageBounds.getHeight()-0.12f)/0.76f);
+        parameters.getParameter(draggingMic ? "secondAxis" : "axis")->setValueNotifyingHost(axisValue);
+        parameters.getParameter(draggingMic ? "secondDistance" : "distance")->setValueNotifyingHost(distanceValue);
         repaint(stageBounds);
     }
 
