@@ -92,7 +92,7 @@ public:
         amp.setDynamicMode(ampDynamics->load() >= 0.5f);
         auto& cabinet = cabinets[static_cast<size_t>(juce::jlimit(0, 9, static_cast<int>(cabIndex->load())))];
         const int drivers = CabinetSimulator::speakerCount(cabinet.getSelectedCabinet());
-        cabinet.setMicModel(drivers > 1 ? MicModel::Dynamic57 : static_cast<MicModel>(static_cast<int>(microphone->load())));
+        cabinet.setMicModel(static_cast<MicModel>(static_cast<int>(microphone->load())));
         cabinet.setMicAxis(axis->load());
         cabinet.setMicDistance(distance->load());
         cabinet.setRoomMix(room->load());
@@ -355,7 +355,7 @@ private:
             auto& strip = mixer[i];
             if (!manual && !soloing && i == 1 && drivers == 1)
                 continue;
-            if (!manual && !soloing && i >= 2 && strip.gain->load() <= 0.0001f)
+            if (strip.gain->load() <= 0.0001f)
                 continue;
             if (strip.mute->load() > 0.5f || (soloing && strip.solo->load() < 0.5f))
                 continue;

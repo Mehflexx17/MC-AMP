@@ -29,6 +29,19 @@ public:
     {
         setLookAndFeel(&studioLook);
         juce::LookAndFeel::setDefaultLookAndFeel(&studioLook);
+        const char* cabNames[] = {"Speakers", "Microphones", "Studio"};
+        for (size_t i = 0; i < cabTabs.size(); ++i)
+        {
+            cabTabs[i].setButtonText(cabNames[i]);
+            cabTabs[i].onClick = [this, i]
+            {
+                cabTab = static_cast<int>(i);
+                for (size_t n = 0; n < cabTabs.size(); ++n)
+                    cabTabs[n].setToggleState(n == i, juce::dontSendNotification);
+                layoutLibrary();
+            };
+            addAndMakeVisible(cabTabs[i]);
+        }
         for (size_t i = 0; i < navigation.size(); ++i)
         {
             navigation[i].onClick = [this, i]
@@ -83,14 +96,18 @@ public:
         addAndMakeVisible(roomChoice);
         addAndMakeVisible(mixButton);
         mixAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, "mixActive", mixButton);
+        mixButton.onClick = [this] { resized(); };
         addChildComponent(mixPanel);
         for (int i = 0; i < 5; ++i)
         {
             auto& channel = channels[static_cast<size_t>(i)];
             const auto prefix = juce::String("strip") + juce::String(i);
             channel.title.setText(juce::StringArray{"Main", "Close", "Room L", "Room R", "DI"}[i], juce::dontSendNotification);
-            channel.title.setJustificationType(juce::Justification::centred);
+            channel.title.setJustificationType(juce::Justification::centredLeft);
             mixPanel.addAndMakeVisible(channel.title);
+            channel.icon.setImage(studioImage(i == 0 ? "mic" : i == 1 ? "mic" : i == 4 ? "head" : "room",
+                                             i == 1 ? 1 : 0));
+            mixPanel.addAndMakeVisible(channel.icon);
             for (int j = 0; j < 2; ++j)
             {
                 auto& slider = channel.sliders[j];
@@ -163,6 +180,24 @@ public:
             node->studioTile = true;
             node->onClick = [this, i] { openPedals(); pedalEditor.focusGear(i); };
             addChildComponent(*node);
+        }
+        for (int i = 0; i < 8; ++i)
+        {
+            const auto title = i < 4 ? juce::StringArray{"Dynamic 57", "Condenser 414", "Ribbon 121", "Tube 47"}[i]
+                : juce::StringArray{"Studio A", "Studio B", "Live Room", "Tight Room"}[i-4];
+            auto tile = std::make_unique<GearCardButton>(title, GearCardButton::Kind::Cab, 0, Theme::accentOrange);
+            tile->studioTile = true;
+            tile->setArt(studioImage(i < 4 ? "mic" : "room", i < 4 ? i : 0));
+            tile->onClick = [this, i]
+            {
+                if (i < 4)
+                    micChoice.setSelectedId(i + 1, juce::sendNotificationSync);
+                else
+                    roomChoice.setSelectedId(i - 3, juce::sendNotificationSync);
+                layoutLibrary();
+            };
+            catalog.addAndMakeVisible(*tile);
+            cabGear[i] = std::move(tile);
         }
         addAndMakeVisible(search);
         search.setTextToShowWhenEmpty("Search gear", juce::Colours::grey);
@@ -415,6 +450,13 @@ public:
         int w = nav.getWidth()/3;
         for (int index : {3, 0, 2})
             navigation[static_cast<size_t>(index)].setBounds(nav.removeFromLeft(w).reduced(1, 3));
+        auto cabTabRow = side.removeFromTop(stage == 2 && !pedalEditor.isVisible() ? 30 : 0);
+        const int tabWidth = cabTabRow.getWidth() / 3;
+        for (auto& tab : cabTabs)
+        {
+            tab.setVisible(stage == 2 && !pedalEditor.isVisible());
+            tab.setBounds(cabTabRow.removeFromLeft(tabWidth).reduced(1));
+        }
         library.setBounds(side);
         layoutLibrary();
         pedalsButton.setBounds({});
@@ -455,8 +497,9 @@ public:
                 auto strip = remaining.removeFromTop(height).reduced(4, 3);
                 strip.removeFromLeft(4);
                 auto names = strip.removeFromLeft(88);
+                channel.icon.setBounds(names.removeFromLeft(28).withHeight(36));
                 channel.title.setBounds(names.removeFromTop(names.getHeight() / 2));
-                auto buttons = names.withSizeKeepingCentre(82, 22);
+                auto buttons = strip.removeFromRight(82).withSizeKeepingCentre(82, 22);
                 for (auto& button : channel.buttons)
                     button.setBounds(buttons.removeFromLeft(27).reduced(1, 0));
                 channel.sliders[1].setBounds(strip.removeFromRight(62));
@@ -579,14 +622,17 @@ private:
         roomChoice.setSelectedId(juce::jlimit(1, 4,
             juce::roundToInt(parameters.getRawParameterValue("room")->load() * 3.0f) + 1), juce::dontSendNotification);
         if (head == headIndex && box == boxIndex && mic == micIndex)
+        {
+            if (browse == 2 && cabTab != 0) layoutLibrary();
             return;
+        }
         headIndex = head;
         boxIndex = box;
         micIndex = mic;
         ampArt = studioImage("head", head);
         cabArt = studioImage("box", box);
         micArt = studioImage("mic", driverCount() > 1 ? 0 : mic);
-        channels[0].title.setText(driverCount() > 1 ? "D57" : "Main", juce::dontSendNotification);
+        channels[0].title.setText(juce::StringArray{"D57", "C414", "R121", "T47"}[juce::jlimit(0, 3, mic)], juce::dontSendNotification);
         channels[1].title.setText("C414", juce::dontSendNotification);
         if (stage == 2 && !pedalEditor.isVisible())
             resized();
@@ -632,7 +678,8 @@ private:
                 g.fillRoundedRectangle(tag, 3);
                 g.setColour(juce::Colour(i == 0 ? 0xfff5bd78 : 0xff8ec5ec));
                 g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-                g.drawText(i == 0 ? "D 57" : "C 414", tag, juce::Justification::centred);
+                g.drawText(i == 0 ? juce::StringArray{"D 57", "C 414", "R 121", "T 47"}[juce::jlimit(0, 3, micIndex)]
+                    : "C 414", tag, juce::Justification::centred);
             }
         }
         if (mics == 2)
@@ -1045,7 +1092,7 @@ private:
         for (int i = 0; i < int(cards.size()); ++i)
         {
             auto& card = *cards[static_cast<size_t>(i)];
-            const bool matches = (i < 12 ? 0 : i < 22 ? 2 : 3) == browse
+            const bool matches = (i < 12 ? 0 : i < 22 ? 2 : 3) == browse && (browse != 2 || cabTab == 0)
                 && card.getButtonText().containsIgnoreCase(search.getText().trim());
             card.setVisible(matches);
             if (!matches)
@@ -1056,7 +1103,20 @@ private:
             card.setBounds((n%2)*(width/2), (n/2)*83, width/2, 83);
             ++n;
         }
-        catalog.setSize(width, ((n+1)/2)*83);
+        for (size_t i = 0; i < cabGear.size(); ++i)
+        {
+            const bool visible = browse == 2 && cabTab == (i < 4 ? 1 : 2)
+                && cabGear[i]->getButtonText().containsIgnoreCase(search.getText().trim());
+            cabGear[i]->setVisible(visible);
+            if (visible)
+            {
+                cabGear[i]->setToggleState(i < 4 ? int(i) == micIndex
+                    : int(i) - 4 == roomChoice.getSelectedItemIndex(), juce::dontSendNotification);
+                cabGear[i]->setBounds((n%2)*(width/2), (n/2)*90, width/2, 90);
+                ++n;
+            }
+        }
+        catalog.setSize(width, ((n+1)/2)*90);
         repaint(sidebar);
     }
 
@@ -1114,6 +1174,8 @@ private:
         browse = stage == 1 ? 3 : int(stage);
         search.clear();
         library.setViewPosition(0, 0);
+        for (size_t i = 0; i < cabTabs.size(); ++i)
+            cabTabs[i].setToggleState(i == cabTab, juce::dontSendNotification);
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
         model.setVisible(stage == 0);
         cabChoice.setVisible(stage == 2);
@@ -1319,6 +1381,8 @@ private:
     }
 
     StudioLook studioLook;
+    std::array<juce::TextButton, 3> cabTabs;
+    int cabTab = 0;
     std::array<juce::TextButton, 4> navigation {juce::TextButton{"Amp"}, juce::TextButton{"Wah"},
                                                juce::TextButton{"Cab"}, juce::TextButton{"FX"}};
     juce::Rectangle<int> railBounds, controlBounds, signalBounds, titleBounds;
@@ -1326,6 +1390,7 @@ private:
     struct Channel
     {
         juce::Label title;
+        juce::ImageComponent icon;
         juce::Label dbLabel;
         juce::Slider sliders[2];
         juce::TextButton buttons[3];
@@ -1385,6 +1450,7 @@ private:
     juce::Component catalog;
     juce::Viewport library;
     std::vector<std::unique_ptr<GearCardButton>> cards;
+    std::array<std::unique_ptr<GearCardButton>, 8> cabGear;
     juce::TextButton pedalsButton { "Pedals" };
     PluginPedalEditor pedalEditor;
     std::array<juce::ToggleButton, 4> switches { juce::ToggleButton{"Amp bypass"}, juce::ToggleButton{"Dynamic amp"},
