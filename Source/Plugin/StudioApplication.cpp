@@ -5,7 +5,7 @@
 
 namespace mcamp
 {
-class StudioApplication final : public juce::JUCEApplication
+class StudioApplication final : public juce::JUCEApplication, private juce::Timer
 {
 public:
     StudioApplication()
@@ -32,28 +32,47 @@ public:
 
         window = std::make_unique<juce::StandaloneFilterWindow>(
             getApplicationName(), juce::Colour(0xff101113), std::move(holder));
-        openStudioDeviceSettings = [this] { window->getPluginHolder()->showAudioSettingsDialog(); };
+        openStudioDeviceSettings = [this]
+        {
+            if (window != nullptr)
+            {
+                window->getPluginHolder()->showAudioSettingsDialog();
+                saveAllSettings();
+            }
+        };
         window->setVisible(true);
+        startTimer(5000);
     }
 
     void systemRequestedQuit() override
     {
-        if (window != nullptr)
-        {
-            window->getPluginHolder()->saveAudioDeviceState();
-            window->getPluginHolder()->savePluginState();
-        }
+        stopTimer();
+        saveAllSettings();
         juce::JUCEApplication::systemRequestedQuit();
     }
 
     void shutdown() override
     {
+        stopTimer();
+        saveAllSettings();
         openStudioDeviceSettings = {};
         window.reset();
         properties.saveIfNeeded();
     }
 
 private:
+    void timerCallback() override { saveAllSettings(); }
+
+    void saveAllSettings()
+    {
+        if (window != nullptr)
+        {
+            window->getPluginHolder()->saveAudioDeviceState();
+            window->getPluginHolder()->savePluginState();
+        }
+        properties.saveIfNeeded();
+    }
+
     juce::ApplicationProperties properties;
     std::unique_ptr<juce::StandaloneFilterWindow> window;
 };

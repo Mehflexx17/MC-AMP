@@ -2,7 +2,7 @@
 
 **MC AMP**, C++20 ve JUCE 8 kullanılarak sıfırdan geliştirilmiş, ücretsiz ve açık kaynaklı (**GPL-3.0**) profesyonel bir Windows x64 gitar amfisi, efekt işlemcisi, altyapı çalar ve kayıt stüdyosu uygulamasıdır.
 
-> **Son Sürüm İndir (Kurulum Paketi):** [MC AMP v2.0.0 (Windows x64)](https://github.com/Mehflexx17/MC-AMP/releases/latest)
+> **Son Sürüm İndir (Kurulum Paketi):** [MC AMP v2.1.0 (Windows x64)](https://github.com/Mehflexx17/MC-AMP/releases/latest)
 
 ---
 

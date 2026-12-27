@@ -50,6 +50,8 @@ public:
         }
         for (auto& channel : mixer)
             channel.prepare(rate, capacity);
+        for (auto& voice : speakerVoices)
+            voice.prepare(rate);
         dry.setSize(2, capacity);
         pedals.prepare(rate, capacity);
         parallelRig.prepare(rate, capacity, true);
@@ -160,19 +162,17 @@ public:
                 }
                 else
                 {
-                    const bool mixing = !cabinet.isBypassed() && (drivers > 1 || mixActive->load() > 0.5f);
-                    if (mixing)
+                    if (!cabinet.isBypassed())
                     {
                         cabinet.processSpeaker(left + start, right + start, count);
                         mixChannels(cabinet, drivers, left + start, right + start, count);
-                    }
-                    else
-                        cabinet.process(left + start, right + start, count);
-                    if (!cabinet.isBypassed())
-                    {
                         const float balance = pan->load();
                         juce::FloatVectorOperations::multiply(left + start, 1.0f - juce::jmax(0.0f, balance), count);
                         juce::FloatVectorOperations::multiply(right + start, 1.0f + juce::jmin(0.0f, balance), count);
+                    }
+                    else
+                    {
+                        cabinet.process(left + start, right + start, count);
                     }
                 }
             }
@@ -271,6 +271,14 @@ private:
         layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"microphone", 1}, "Microphone",
             juce::StringArray{"Dynamic 57", "Condenser 414", "Ribbon 121", "Tube 47"}, 0));
         layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"speaker", 1}, "Speaker", 0, 3, 0));
+        const juce::StringArray speakerModels{"Brit V30", "Green 25", "Cream 65", "Alnico Blue", "US Jensen", "Modern 75"};
+        for (int s = 0; s < 4; ++s)
+        {
+            layout.add(std::make_unique<juce::AudioParameterChoice>(
+                juce::ParameterID{juce::String("speaker") + juce::String(s), 1},
+                juce::String("Speaker ") + juce::String(s + 1),
+                speakerModels, s % 2));
+        }
         auto continuous = [&](const char* id, const char* label, float lo, float hi, float initial)
         {
             layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{id, 1}, label, lo, hi, initial));
@@ -329,7 +337,7 @@ private:
     void mixChannels(CabinetSimulator& mainMic, int drivers, float* left, float* right, int count)
     {
         const bool manual = mixActive->load() > 0.5f;
-        const bool soloing = manual && std::any_of(mixer.begin(), mixer.end(), [](const Strip& strip)
+        const bool soloing = std::any_of(mixer.begin(), mixer.end(), [](const Strip& strip)
         {
             return strip.solo->load() > 0.5f;
         });
@@ -340,12 +348,16 @@ private:
         }
         juce::FloatVectorOperations::clear(left, count);
         juce::FloatVectorOperations::clear(right, count);
+        const int activeSpk = juce::jlimit(0, juce::jmax(0, drivers - 1),
+                                           juce::roundToInt(speakerSlot->load()));
         for (size_t i = 0; i < mixer.size(); ++i)
         {
             auto& strip = mixer[i];
-            if (!manual && i >= 2)
+            if (!manual && !soloing && i == 1 && drivers == 1)
                 continue;
-            if (manual && (strip.mute->load() > 0.5f || (soloing && strip.solo->load() < 0.5f)))
+            if (!manual && !soloing && i >= 2 && strip.gain->load() <= 0.0001f)
+                continue;
+            if (strip.mute->load() > 0.5f || (soloing && strip.solo->load() < 0.5f))
                 continue;
             if (i == 4)
             {
@@ -366,15 +378,75 @@ private:
                 if (i < 2 && drivers > 1)
                     strip.array.process(strip.buffer.getWritePointer(0), strip.buffer.getWritePointer(1),
                                         count, drivers, i == 1, i == 0 ? distance->load() : secondDistance->load());
+                const int spkIdx = (i == 0) ? activeSpk : (i == 1 && drivers > 1 ? (activeSpk + 1) % drivers : 0);
+                const int spkModel = juce::jlimit(0, 5, juce::roundToInt(speakerModels[static_cast<size_t>(spkIdx)]->load()));
+                speakerVoices[i].process(spkModel, strip.buffer.getWritePointer(0), strip.buffer.getWritePointer(1), count);
                 mic.processMicrophone(strip.buffer.getWritePointer(0), strip.buffer.getWritePointer(1), count);
             }
-            const float scale = manual ? strip.gain->load() * (strip.invert->load() > 0.5f ? -1.0f : 1.0f)
-                                       : (i == 0 ? 0.6f : 0.4f);
-            const float position = manual ? strip.balance->load() : 0.0f;
-            juce::FloatVectorOperations::addWithMultiply(left, strip.buffer.getReadPointer(0), scale * (1 - juce::jmax(0.0f, position)), count);
-            juce::FloatVectorOperations::addWithMultiply(right, strip.buffer.getReadPointer(1), scale * (1 + juce::jmin(0.0f, position)), count);
+            const float scale = strip.gain->load() * (strip.invert->load() > 0.5f ? -1.0f : 1.0f);
+            const float position = strip.balance->load();
+            juce::FloatVectorOperations::addWithMultiply(left, strip.buffer.getReadPointer(0), scale * (1.0f - juce::jmax(0.0f, position)), count);
+            juce::FloatVectorOperations::addWithMultiply(right, strip.buffer.getReadPointer(1), scale * (1.0f + juce::jmin(0.0f, position)), count);
         }
     }
+
+    struct SpeakerVoice
+    {
+        double sampleRate = 48000.0;
+        int lastModel = -1;
+        std::array<dsp::Biquad, 2> lowBody;
+        std::array<dsp::Biquad, 2> midPeak;
+        std::array<dsp::Biquad, 2> highRoll;
+
+        void prepare(double rate)
+        {
+            sampleRate = rate > 0.0 ? rate : 48000.0;
+            lastModel = -1;
+            for (int c = 0; c < 2; ++c)
+            {
+                lowBody[c].reset();
+                midPeak[c].reset();
+                highRoll[c].reset();
+            }
+        }
+
+        void process(int modelIdx, float* left, float* right, int count)
+        {
+            if (modelIdx != lastModel)
+            {
+                lastModel = modelIdx;
+                float lowF = 140.0f, lowDb = 0.0f, midF = 1800.0f, midDb = 0.0f, hiF = 4800.0f;
+                switch (modelIdx)
+                {
+                    case 0: lowF = 135.0f; lowDb = 1.5f;  midF = 2400.0f; midDb = 3.2f;  hiF = 4900.0f; break; // Brit V30
+                    case 1: lowF = 155.0f; lowDb = 2.0f;  midF = 1400.0f; midDb = 1.8f;  hiF = 4200.0f; break; // Green 25
+                    case 2: lowF = 125.0f; lowDb = 2.5f;  midF = 1150.0f; midDb = 1.2f;  hiF = 4500.0f; break; // Cream 65
+                    case 3: lowF = 160.0f; lowDb = -1.0f; midF = 2800.0f; midDb = 3.6f;  hiF = 5600.0f; break; // Alnico Blue
+                    case 4: lowF = 115.0f; lowDb = 0.8f;  midF = 950.0f;  midDb = -1.5f; hiF = 5800.0f; break; // US Jensen
+                    default:lowF = 105.0f; lowDb = 3.0f;  midF = 3100.0f; midDb = 2.4f;  hiF = 5400.0f; break; // Modern 75
+                }
+                for (int c = 0; c < 2; ++c)
+                {
+                    lowBody[c].setPeaking(sampleRate, lowF, 1.1f, lowDb);
+                    midPeak[c].setPeaking(sampleRate, midF, 1.4f, midDb);
+                    highRoll[c].setLowPass(sampleRate, hiF, 0.78f);
+                }
+            }
+            for (int i = 0; i < count; ++i)
+            {
+                left[i] = highRoll[0].process(midPeak[0].process(lowBody[0].process(left[i])));
+                right[i] = highRoll[1].process(midPeak[1].process(lowBody[1].process(right[i])));
+            }
+        }
+    };
+    std::array<SpeakerVoice, 5> speakerVoices;
+    std::atomic<float>* const speakerSlot = state.getRawParameterValue("speaker");
+    std::array<std::atomic<float>*, 4> speakerModels {{
+        state.getRawParameterValue("speaker0"),
+        state.getRawParameterValue("speaker1"),
+        state.getRawParameterValue("speaker2"),
+        state.getRawParameterValue("speaker3")
+    }};
 
     std::array<CabinetSimulator, 10> cabinets;
     std::atomic<float>* const cabIndex = state.getRawParameterValue("cabModel");
