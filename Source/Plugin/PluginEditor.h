@@ -137,10 +137,27 @@ public:
         search.onTextChange = [this] { layoutLibrary(); library.setViewPosition(0, 0); };
         addAndMakeVisible(save);
         addAndMakeVisible(load);
+        addAndMakeVisible(settingsButton);
         addAndMakeVisible(detail);
         addAndMakeVisible(routing);
         save.onClick = [this] { presetDialog(true); };
         load.onClick = [this] { presetDialog(false); };
+        settingsButton.onClick = [this]
+        {
+            juce::PopupMenu menu;
+            menu.addItem(1, "Reset interface layout");
+            menu.addItem(2, "Open audio settings in Standalone");
+            menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&settingsButton),
+                [this](int choice)
+                {
+                    if (choice == 1)
+                    {
+                        detail.setToggleState(false, juce::dontSendNotification);
+                        routing.setToggleState(false, juce::dontSendNotification);
+                        resized();
+                    }
+                });
+        };
         detail.setClickingTogglesState(true);
         routing.setClickingTogglesState(true);
         detail.onClick = routing.onClick = [this] { resized(); repaint(); };
@@ -286,6 +303,7 @@ public:
         auto toolbar = railBounds.reduced(10, 7);
         load.setBounds(toolbar.removeFromLeft(54));
         save.setBounds(toolbar.removeFromLeft(54));
+        settingsButton.setBounds(toolbar.removeFromLeft(86).reduced(2, 0));
         titleBounds = toolbar.removeFromLeft(juce::jmin(230, getWidth()/4)).reduced(10, 0);
         input.setBounds(toolbar.removeFromRight(116));
         routing.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
@@ -942,7 +960,7 @@ private:
     std::array<float, 2> levels {};
     juce::Rectangle<int> footer, sidebar;
     juce::TextEditor search;
-    juce::TextButton save {"Save"}, load {"Open"}, detail {"Controls"}, routing {"B / NAM"};
+    juce::TextButton save {"Save"}, load {"Open"}, settingsButton {"Settings"}, detail {"Controls"}, routing {"B / NAM"};
     juce::String presetName {"Default"};
     std::unique_ptr<juce::FileChooser> preset;
     juce::TooltipWindow tips {this, 450};
