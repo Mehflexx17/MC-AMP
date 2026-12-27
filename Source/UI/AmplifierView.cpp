@@ -378,7 +378,10 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     setStageMode(StageMode::AmpHead);
     setGearTab(GearTab::Amps);
     refreshFromEngine();
-    startTimerHz(25);
+    // UI status does not need audio-rate refresh. A lower cadence avoids
+    // rebuilding text/layout and repainting the large studio canvas 25 times
+    // per second while keeping the tuner and recorder responsive.
+    startTimerHz(10);
 }
 
 AmplifierView::~AmplifierView()
@@ -407,29 +410,37 @@ void AmplifierView::timerCallback()
 
     if (audioEngine.hasBackingTrack())
     {
-        playBackingBtn.setButtonText(audioEngine.isBackingPlaying() ? "||" : ">");
+        const auto playText = audioEngine.isBackingPlaying() ? "||" : ">";
+        if (playBackingBtn.getButtonText() != playText)
+            playBackingBtn.setButtonText(playText);
         playBackingBtn.setToggleState(audioEngine.isBackingPlaying(), juce::dontSendNotification);
-        backingInfoLabel.setText(audioEngine.getBackingTrackName() + "  "
-                                 + fmtSec(audioEngine.getBackingPositionSeconds()) + " / "
-                                 + fmtSec(audioEngine.getBackingDurationSeconds()),
-                                 juce::dontSendNotification);
+        const auto backingText = audioEngine.getBackingTrackName() + "  "
+                               + fmtSec(audioEngine.getBackingPositionSeconds()) + " / "
+                               + fmtSec(audioEngine.getBackingDurationSeconds());
+        if (backingInfoLabel.getText() != backingText)
+            backingInfoLabel.setText(backingText, juce::dontSendNotification);
     }
     else
     {
         playBackingBtn.setButtonText(">");
         playBackingBtn.setToggleState(false, juce::dontSendNotification);
-        backingInfoLabel.setText(tr("studio.no_backing"), juce::dontSendNotification);
+        const auto noBacking = tr("studio.no_backing");
+        if (backingInfoLabel.getText() != noBacking)
+            backingInfoLabel.setText(noBacking, juce::dontSendNotification);
     }
 
     if (audioEngine.isRecording())
     {
         recTimerLabel.setColour(juce::Label::textColourId, Theme::meterRed);
-        recTimerLabel.setText("REC " + fmtSec(audioEngine.getRecordedSeconds()), juce::dontSendNotification);
+        const auto recText = "REC " + fmtSec(audioEngine.getRecordedSeconds());
+        if (recTimerLabel.getText() != recText)
+            recTimerLabel.setText(recText, juce::dontSendNotification);
     }
     else
     {
         recTimerLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
-        recTimerLabel.setText("00:00", juce::dontSendNotification);
+        if (recTimerLabel.getText() != "00:00")
+            recTimerLabel.setText("00:00", juce::dontSendNotification);
     }
 }
 
