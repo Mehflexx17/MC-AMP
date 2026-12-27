@@ -92,7 +92,7 @@ def build(kind, i):
         cylinder("Collar",(0,0,1.68),.2,.1,skin,False)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 5
+    scene.cycles.samples = 32
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = width,height
     scene.render.resolution_percentage = 100

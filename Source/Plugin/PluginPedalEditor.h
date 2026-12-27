@@ -442,18 +442,8 @@ private:
             const float radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.31f;
             const float angle = start + value * (end - start);
             const juce::Point<float> direction {std::sin(angle), -std::cos(angle)};
-            graphics.setColour(juce::Colour(0xff0c0d0f));
-            graphics.fillEllipse(bounds.reduced(1.0f));
-            graphics.setColour(juce::Colour(0xff555a61));
-            graphics.drawEllipse(bounds.reduced(1.0f), 1.2f);
-            graphics.setColour(juce::Colour(0xffb0b5bb));
-            if (slider.isMouseOverOrDragging() || slider.hasKeyboardFocus(false))
-            {
-                graphics.setColour(juce::Colour(0xb482dfc5));
-                graphics.drawEllipse(bounds.reduced(2), 1);
-            }
-            graphics.setColour(juce::Colour(0xffa4f2d9));
-            graphics.drawLine({centre + direction * (radius * 0.48f), centre + direction * radius}, 2.0f);
+            // The Blender-rendered pedal artwork supplies the visible knob.
+            // This slider remains an invisible hit area over that knob.
         }
 
         void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
