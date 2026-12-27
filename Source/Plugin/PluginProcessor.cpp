@@ -106,6 +106,7 @@ public:
         parallelRig.getAmp().setModel(static_cast<AmpModel>(static_cast<int>(branchAmp->load())));
         pedals.sync();
 
+        peaks[0].store(buffer.getMagnitude(0, buffer.getNumSamples()), std::memory_order_relaxed);
         auto* left = buffer.getWritePointer(0);
         auto* right = buffer.getWritePointer(1);
         const bool stereo = getTotalNumInputChannels() > 1;
@@ -183,6 +184,7 @@ public:
                 right[i] = juce::jlimit(-1.0f, 1.0f, finite(right[i] * output));
             }
         }
+        peaks[1].store(buffer.getMagnitude(0, buffer.getNumSamples()), std::memory_order_relaxed);
         liveWah.store(wahPosition.getTargetValue(), std::memory_order_relaxed);
         midi.clear();
     }
@@ -190,7 +192,7 @@ public:
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override
     {
-        return new PluginEditor(*this, state, liveWah, [this](const juce::File& file)
+        return new PluginEditor(*this, state, liveWah, peaks, [this](const juce::File& file)
         {
             const auto path = file.getFullPathName();
             state.state.setProperty("namPath", path, nullptr);
@@ -411,6 +413,7 @@ private:
     std::atomic<float>* const branchCab = state.getRawParameterValue("branchCab");
     std::atomic<float>* const branchMix = state.getRawParameterValue("branchMix");
     juce::dsp::StateVariableTPTFilter<float> wah;
+    std::array<std::atomic<float>, 2> peaks {{0.0f, 0.0f}};
     WahExpression expression;
     std::atomic<bool> restoreWah {false};
     std::atomic<float> liveWah {0.5f};
