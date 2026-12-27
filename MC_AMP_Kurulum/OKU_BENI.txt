@@ -1,16 +1,8 @@
-MC AMP v1.2.0 — Windows x64 Kurulum ve Kullanım Paketi
-======================================================
+MC AMP FX | Windows x64
 
-1. KURULUM (ÖNERİLEN):
-   - "MC AMP Kur.bat" dosyasına çift tıklayın.
-   - Uygulamayı %LOCALAPPDATA%\MC AMP klasörüne kurar ve Masaüstü / Başlat Menüsü kısayollarını oluşturur.
+ZIP dosyasını bir klasöre çıkarın. Kurulumsuz kullanmak için MC AMP FX.exe dosyasını açın.
+Kurulum ve kısayollar için MC AMP Kur.bat dosyasını çalıştırın.
+VST3 için MC AMP FX.vst3 klasörünü içeriğiyle birlikte DAW tarafından taranan VST3 dizinine kopyalayın.
 
-2. KURULUMSUZ TAŞINABİLİR KULLANIM:
-   - Doğrudan "MC AMP.exe" veya "Baslat.bat" dosyasına çift tıklayarak çalıştırabilirsiniz.
-
-3. SES KARTI VE ASIO4ALL:
-   - Düşük gecikme için Ayarlar > Ses Donanımı bölümünden ASIO (ör. ASIO4ALL v2) veya WASAPI seçin.
-
-4. PROJE VE GÜNCELLEMELER:
-   - GitHub: https://github.com/Mehflexx17/MC-AMP
-   - Lisans: GNU General Public License v3.0 (GPL-3.0)
+FX listesinden pedal seçin. Potun üstünden yukarı veya aşağı sürükleyerek değerini değiştirin.
+Kabin ekranında mikrofonları sürükleyin ve Mixer üzerinden kanal seviyelerini ayarlayın.

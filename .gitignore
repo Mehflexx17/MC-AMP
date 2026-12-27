@@ -1,6 +1,7 @@
 build/
 out/
 release/
+release_new/
 MC_AMP_Kurulum/*.exe
 external/JUCE/
 .xwin-cache/

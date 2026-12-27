@@ -132,7 +132,16 @@ public:
                     g.drawVerticalLine(int(board.getX()) + x, board.getY(), board.getBottom());
                 }
             }
-            drawGearCable(g, board.reduced(20, 0));
+            for (float y : {board.getY() + 9, board.getBottom() - 9})
+            {
+                for (float x : {board.getX() + 9, board.getRight() - 9})
+                {
+                    g.setColour(juce::Colour(0xff191513));
+                    g.fillEllipse(x-4,y-4,8,8);
+                    g.setColour(juce::Colour(0xff938679));
+                    g.drawLine(x-2,y+2,x+2,y-2,1);
+                }
+            }
         }
         if (order[currentZone].empty())
         {
@@ -186,10 +195,12 @@ public:
         boardViewport.setBounds(board.reduced(6, 4));
         const int count = static_cast<int>(order[zone].size());
         const int viewH = juce::jmax(120, boardViewport.getHeight() - 10);
-        const int slotWidth = juce::jlimit(165, 225, static_cast<int>(viewH * 0.68f));
+        const int slotWidth = juce::jlimit(196, 420, static_cast<int>(viewH * 0.98f));
         const int totalWidth = juce::jmax(boardViewport.getWidth(), count * slotWidth + 24);
         boardContainer.setSize(totalWidth, viewH);
         const bool canScroll = totalWidth > boardViewport.getWidth();
+        previous.setVisible(canScroll);
+        next.setVisible(canScroll);
         previous.setEnabled(canScroll && boardViewport.getViewPositionX() > 0);
         next.setEnabled(canScroll && boardViewport.getViewPositionX() + boardViewport.getWidth() < totalWidth);
         for (auto& node : nodes)

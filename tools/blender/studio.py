@@ -18,9 +18,9 @@ def build(kind, i):
     trim = material("Trim", [(.67,.39,.12),(.56,.58,.6),(.29,.28,.26)][i%3], .72,.29)
     white = material("Ivory", (.86,.76,.57))
     wood = material("Walnut", (.21,.085,.039))
-    width, height, scale = 720, 300, 6.6
+    width, height, scale = 1440, 600, 6.6
     focus = (0,0,1)
-    camera = (1,-12,3)
+    camera = (0,-12,1)
     if kind == "head":
         w = [5.3,5.8,5,4.75,5.1,5.6][i%6]
         h = 1.74 + .09*(i%4)
@@ -92,7 +92,7 @@ def build(kind, i):
         cylinder("Collar",(0,0,1.68),.2,.1,skin,False)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 32
+    scene.cycles.samples = 8 if kind == "head" else 32
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = width,height
     scene.render.resolution_percentage = 100
@@ -112,5 +112,7 @@ def build(kind, i):
     bpy.ops.render.render(write_still=True)
 
 for kind,count in [("head",12),("box",10),("room",1),("mic",4)]:
+    if "--heads-only" in sys.argv and kind != "head":
+        continue
     for index in range(count):
         build(kind,index)

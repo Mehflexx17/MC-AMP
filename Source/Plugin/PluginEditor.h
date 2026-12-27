@@ -272,7 +272,7 @@ public:
         detail.setToggleState(static_cast<bool>(state.state.getProperty("uiDetail", false)), juce::dontSendNotification);
         routing.setToggleState(static_cast<bool>(state.state.getProperty("uiRouting", false)), juce::dontSendNotification);
         setResizable(true, true);
-        setResizeLimits(900, 620, 1400, 920);
+        setResizeLimits(900, 620, 1920, 1200);
         setSize(1150, 740);
         updateArt();
         showStage(static_cast<size_t>(juce::jlimit(0, 2, static_cast<int>(state.state.getProperty("uiStage", 0)))));
@@ -288,15 +288,26 @@ public:
         g.fillRect(sidebar);
         g.fillRect(footer);
         g.fillRect(controlBounds);
-        g.fillRoundedRectangle(signalBounds.toFloat(), 10);
+        g.setColour(juce::Colour(0xff111416));
+        g.fillRect(signalBounds);
+        g.setColour(juce::Colour(0xff3d4042));
+        g.fillRect(signalBounds.withHeight(1));
+        g.fillRect(sidebar.withWidth(1));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff303437), 0, 0,
+                                               juce::Colour(0xff191c1e), 0, float(railBounds.getHeight()), false));
+        g.fillRect(railBounds);
+        g.setColour(juce::Colour(0xff111315));
+        g.fillRoundedRectangle(titleBounds.toFloat(), 4);
+        g.setColour(juce::Colour(0xff47494b));
+        g.drawRoundedRectangle(titleBounds.toFloat(), 4, 1);
         g.setColour(juce::Colour(0xffe5ae66));
         g.setFont(juce::FontOptions(22.0f, juce::Font::bold | juce::Font::italic));
         g.drawText("MC AMP", railBounds.withSizeKeepingCentre(130, 40), juce::Justification::centred);
         g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
         g.setColour(juce::Colour(0xffede9e1));
-        g.drawFittedText(presetName, titleBounds, juce::Justification::centredLeft, 1);
+        g.drawFittedText(presetName, titleBounds.reduced(8, 0), juce::Justification::centredLeft, 1);
         g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        g.drawText("GEAR", sidebar.reduced(9, 4).withHeight(18), juce::Justification::centredLeft);
+        g.drawText("EQUIPMENT", sidebar.reduced(9, 4).withHeight(18), juce::Justification::centredLeft);
         g.drawText("IN", signalBounds.withWidth(42), juce::Justification::centred);
         g.drawText("OUT", signalBounds.withRightX(signalBounds.getRight()).withWidth(44)
             .withX(signalBounds.getRight()-44), juce::Justification::centred);
@@ -362,9 +373,16 @@ public:
             ParallelControls::drawBranch(g, stageBounds.toFloat().withTrimmedTop(static_cast<float>(stageBounds.getHeight()) - 20.0f).reduced(18.0f, 0.0f));
     }
 
+    static constexpr float ampWidths[] = {5.3f, 5.8f, 5, 4.75f, 5.1f, 5.6f};
+
     juce::Rectangle<float> ampFrame() const
     {
-        return stageBounds.toFloat().reduced(10.0f, 6.0f);
+        // Fit the actual cabinet, including the handle and feet, inside the stage.
+        const auto area = stageBounds.toFloat().reduced(12, 8);
+        const int modelId = juce::jmax(0, headIndex);
+        const float height = 1.74f + 0.09f * (modelId % 4) + 0.34f;
+        const float scale = juce::jmin(area.getWidth()/ampWidths[modelId % 6], area.getHeight()/height);
+        return area.withSizeKeepingCentre(6.6f * scale, 2.75f * scale);
     }
 
     void resized() override
@@ -378,7 +396,7 @@ public:
         save.setBounds(toolbar.removeFromLeft(54));
         settingsButton.setBounds(toolbar.removeFromLeft(78).reduced(2, 0));
         updateButton.setBounds(toolbar.removeFromLeft(78).reduced(2, 0));
-        titleBounds = toolbar.removeFromLeft(juce::jmin(250, getWidth()/4)).reduced(10, 0);
+        titleBounds = toolbar.removeFromLeft(juce::jmin(240, getWidth()/2 - 68 - toolbar.getX())).reduced(4, 0);
         input.setBounds(toolbar.removeFromRight(116));
         routing.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
         detail.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
@@ -400,7 +418,7 @@ public:
         library.setBounds(side);
         layoutLibrary();
         pedalsButton.setBounds({});
-        signalBounds = area.removeFromBottom(juce::jlimit(104, 163, getHeight()/5));
+        signalBounds = area.removeFromBottom(juce::jlimit(96, 142, getHeight()/6));
         layoutRoute();
         pedalEditor.setBounds(area);
         const bool board = pedalEditor.isVisible();
@@ -627,14 +645,13 @@ private:
 
     juce::Point<float> ampSocketCentre(bool rightSide) const
     {
-        constexpr float widths[] = {5.3f, 5.8f, 5, 4.75f, 5.1f, 5.6f};
         const auto r = juce::RectanglePlacement(juce::RectanglePlacement::centred)
             .appliedTo(ampArt.getBounds().toFloat(), ampFrame());
         const int modelId = juce::jmax(0, headIndex);
-        const float halfW = widths[modelId % 6] * 0.5f - 0.44f;
+        const float halfW = ampWidths[modelId % 6] * 0.5f - 0.44f;
         const float x = rightSide ? halfW : -halfW;
         const float z = modelId == 1 || modelId == 4 || modelId == 6 || modelId == 10 ? 0.39f : -0.39f;
-        return r.getCentre() + juce::Point<float>(0.99655f*x - 0.0893f, 0.0136f*x + 0.1755f - 0.9865f*z)
+        return r.getCentre() + juce::Point<float>(x, -z)
             * (r.getWidth() / 6.6f);
     }
 
@@ -703,13 +720,12 @@ private:
     // Project the Blender dial centres using the orthographic camera in studio.py.
     juce::Point<float> dialCentre(int index) const
     {
-        constexpr float widths[] = {5.3f, 5.8f, 5, 4.75f, 5.1f, 5.6f};
         const auto r = juce::RectanglePlacement(juce::RectanglePlacement::centred)
             .appliedTo(ampArt.getBounds().toFloat(), ampFrame());
         const int modelId = juce::jmax(0, headIndex);
-        const float x = (index / float(5 + modelId % 4) - 0.5f) * (widths[modelId % 6] - 1.7f);
+        const float x = (index / float(5 + modelId % 4) - 0.5f) * (ampWidths[modelId % 6] - 1.7f);
         const float z = modelId == 1 || modelId == 4 || modelId == 6 || modelId == 10 ? 0.39f : -0.39f;
-        return r.getCentre() + juce::Point<float>(0.99655f*x - 0.0893f, 0.0136f*x + 0.1755f - 0.9865f*z)
+        return r.getCentre() + juce::Point<float>(x, -z)
             * (r.getWidth() / 6.6f);
     }
 
@@ -731,7 +747,7 @@ private:
             auto* param = parameters.getParameter(dialParameter(i));
             const float angle = (param->getValue() - 0.5f) * 4.7f;
             paintRenderedDial(g, ampArt, (c-frame.getPosition())/scale, c, scale,
-                              capRadius, 0.98f, angle);
+                              capRadius, 1.0f, angle);
             const int width = juce::roundToInt(dialCentre(1).getDistanceFrom(dialCentre(0))) - 2;
             const int y = juce::roundToInt(c.y + frame.getWidth()*0.14f/6.6f);
             auto caption = juce::Rectangle<int>(juce::roundToInt(c.x)-width/2, y, width, 15);
