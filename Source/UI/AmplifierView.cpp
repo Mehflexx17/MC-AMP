@@ -366,9 +366,11 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     tabAmpsBtn.onClick = [this] { setGearTab(GearTab::Amps); };
     tabPedalsBtn.onClick = [this] { setGearTab(GearTab::Pedals); };
     tabCabsBtn.onClick = [this] { setGearTab(GearTab::Cabs); };
+    tabSpeakersBtn.onClick = [this] { setGearTab(GearTab::Speakers); };
     addAndMakeVisible(tabAmpsBtn);
     addAndMakeVisible(tabPedalsBtn);
     addAndMakeVisible(tabCabsBtn);
+    addAndMakeVisible(tabSpeakersBtn);
 
     gearViewport.setViewedComponent(&gearGridContainer, false);
     gearViewport.setScrollBarsShown(true, false);
@@ -500,6 +502,7 @@ void AmplifierView::setGearTab(GearTab tab)
     tabAmpsBtn.setToggleState(tab == GearTab::Amps, juce::dontSendNotification);
     tabPedalsBtn.setToggleState(tab == GearTab::Pedals, juce::dontSendNotification);
     tabCabsBtn.setToggleState(tab == GearTab::Cabs, juce::dontSendNotification);
+    tabSpeakersBtn.setToggleState(tab == GearTab::Speakers, juce::dontSendNotification);
     rebuildGearBrowser();
 }
 
@@ -540,6 +543,7 @@ void AmplifierView::updateTexts()
     tabAmpsBtn.setButtonText(tr("studio.tab_amps"));
     tabPedalsBtn.setButtonText(tr("studio.tab_pedals"));
     tabCabsBtn.setButtonText(tr("studio.tab_cabs"));
+    tabSpeakersBtn.setButtonText("HOPARLÖRLER");
 
     rebuildGearBrowser();
     refreshFromEngine();
@@ -608,7 +612,7 @@ void AmplifierView::rebuildGearBrowser()
             }
         }
     }
-    else
+    else if (gearTab == GearTab::Cabs)
     {
         const char* cabKeys[10] = {
             "cab.builtin_1x12", "cab.builtin_1x12_tweed", "cab.builtin_1x12_alnico",
@@ -629,6 +633,24 @@ void AmplifierView::rebuildGearBrowser()
                     refreshFromEngine();
                 });
             }
+        }
+    }
+    else
+    {
+        static const char* speakerNames[] = { "Brit V30", "Green 25", "Cream 65", "Alnico Blue" };
+        static const char* micNames[] = { "D57", "C414", "R121", "Tube 47" };
+        const int selectedSpeaker = audioEngine.getCabinet().getMicSpeaker();
+        const int count = juce::jlimit(1, 4, CabinetSimulator::speakerCount(audioEngine.getCabinet().getSelectedCabinet()));
+        for (int i = 0; i < count; ++i)
+        {
+            const auto title = juce::String(speakerNames[i]) + "  •  " + micNames[static_cast<int>(audioEngine.getCabinet().getMicModel())];
+            if (q.isEmpty() || title.toLowerCase().contains(q))
+                addCard(title, GearCardButton::Kind::Cab, i, Theme::accentOrange, i == selectedSpeaker, [this, i]
+                {
+                    audioEngine.getCabinet().setMicSpeaker(i);
+                    setStageMode(StageMode::CabinetMixer);
+                    refreshFromEngine();
+                });
         }
     }
 
@@ -1111,12 +1133,12 @@ void AmplifierView::resized()
     gearSearchEditor.setBounds(rightBrowser.removeFromTop(28));
     rightBrowser.removeFromTop(6);
     auto tabRow = rightBrowser.removeFromTop(28);
-    const int tw = (tabRow.getWidth() - 8) / 3;
-    tabAmpsBtn.setBounds(tabRow.removeFromLeft(tw));
-    tabRow.removeFromLeft(4);
-    tabPedalsBtn.setBounds(tabRow.removeFromLeft(tw));
-    tabRow.removeFromLeft(4);
-    tabCabsBtn.setBounds(tabRow);
+    auto tabCells = tabRow;
+    const int cellW = tabRow.getWidth() / 4;
+    tabAmpsBtn.setBounds(tabCells.removeFromLeft(cellW).reduced(1));
+    tabPedalsBtn.setBounds(tabCells.removeFromLeft(cellW).reduced(1));
+    tabCabsBtn.setBounds(tabCells.removeFromLeft(cellW).reduced(1));
+    tabSpeakersBtn.setBounds(tabCells.reduced(1));
     rightBrowser.removeFromTop(8);
     gearViewport.setBounds(rightBrowser);
     rebuildGearBrowser();
