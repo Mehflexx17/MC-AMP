@@ -99,7 +99,7 @@ def render_pedal(index, destination):
     scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.25
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 4
-    bpy.ops.object.camera_add(location=(3.2, -6, 6.5))
+    bpy.ops.object.camera_add(location=(0, -4.3, 8.2))
     scene.camera = bpy.context.object
     scene.camera.data.type = "ORTHO"
     scene.camera.data.ortho_scale = max(width, depth) * 1.28

@@ -3,6 +3,7 @@
 #include "PluginPedalRack.h"
 #include "UI/GearCardButton.h"
 #include "UI/PedalControls.h"
+#include "UI/RenderedDial.h"
 #include <algorithm>
 
 namespace mcamp
@@ -20,23 +21,27 @@ public:
                                                         type, Theme::accentOrange);
             node->setPedalboardStyle(true);
             node->dragId = juce::String(type);
-            node->onClick = [this, type]
+            node->onClick = [this, type] { select(type); };
+            for (auto& foot : footswitches[type])
             {
-                if (selected == type)
+                node->addChildComponent(foot);
+                foot.setTooltip("Pedal on / bypass");
+                foot.onClick = [this, type]
                 {
-                    const auto id = PluginPedalRack::id(type, "bypass");
-                    auto* parameter = state.getParameter(id);
-                    parameter->beginChangeGesture();
-                    parameter->setValueNotifyingHost(parameter->getValue() < 0.5f ? 1.0f : 0.0f);
-                    parameter->endChangeGesture();
-                    refresh();
-                }
-                else
                     select(type);
-            };
-            addChildComponent(*node);
+                    write(type, "bypass", read(type, "bypass") < 0.5f ? 1.f : 0.f);
+                    refresh();
+                };
+            }
+            addAndMakeVisible(*node);
+            boardContainer.addChildComponent(*node);
             nodes[static_cast<size_t>(type)] = std::move(node);
         }
+        boardContainer.setInterceptsMouseClicks(false, true);
+        boardViewport.setViewedComponent(&boardContainer, false);
+        boardViewport.setScrollBarsShown(false, true);
+        boardViewport.setScrollBarThickness(8);
+        addAndMakeVisible(boardViewport);
         browser.setSelectedId(1, juce::dontSendNotification);
         browser.onChange = [this] { refreshBrowserCard(); };
         refreshBrowserCard();
@@ -48,8 +53,8 @@ public:
             tabs[z].onClick = [this, z] { switchZone(z); };
             addAndMakeVisible(tabs[z]);
         }
-        previous.onClick = [this] { page = juce::jmax(0, page - 1); resized(); if (firstVisible < lastVisible) select(order[currentZone][firstVisible]); };
-        next.onClick = [this] { ++page; resized(); if (firstVisible < lastVisible) select(order[currentZone][firstVisible]); };
+        previous.onClick = [this] { scrollBoardBy(-1); };
+        next.onClick = [this] { scrollBoardBy(1); };
         addAndMakeVisible(previous);
         addAndMakeVisible(next);
         addAndMakeVisible(add);
@@ -137,12 +142,14 @@ public:
         }
         if (selected < 0)
             return;
-        g.setColour(juce::Colour(0xff242426));
-        g.fillRoundedRectangle(facePanel.toFloat(), 5);
+        g.setColour(juce::Colour(0xff1d1e21));
+        g.fillRoundedRectangle(facePanel.toFloat(), 6.0f);
+        g.setColour(juce::Colour(0xff34363c));
+        g.drawRoundedRectangle(facePanel.toFloat().reduced(0.5f), 6.0f, 1.0f);
         auto list = facePanel.reduced(8, 4);
         const auto& knobs = controls[static_cast<size_t>(selected)];
         const int width = list.getWidth() / juce::jmax(1, static_cast<int>(knobs.size()));
-        g.setFont(juce::FontOptions(13.0f));
+        g.setFont(juce::FontOptions(12.5f, juce::Font::bold));
         for (const auto& knob : knobs)
         {
             auto column = list.removeFromLeft(width);
@@ -176,29 +183,44 @@ public:
         previous.setBounds(navigation.removeFromLeft(42).reduced(2));
         next.setBounds(navigation.removeFromRight(42).reduced(2));
         rows[zone] = board;
-        auto content = board.reduced(12, 8);
-        perPage = juce::jmax(1, content.getWidth() / 202);
-        const int cardWidth = juce::jmin(content.getHeight() + 24, content.getWidth() / juce::jlimit(1, perPage, int(order[zone].size())));
+        boardViewport.setBounds(board.reduced(6, 4));
         const int count = static_cast<int>(order[zone].size());
-        page = juce::jlimit(0, juce::jmax(0, (count - 1) / perPage), page);
-        previous.setEnabled(page > 0);
-        next.setEnabled((page + 1) * perPage < count);
+        const int viewH = juce::jmax(120, boardViewport.getHeight() - 10);
+        const int slotWidth = juce::jlimit(165, 225, static_cast<int>(viewH * 0.68f));
+        const int totalWidth = juce::jmax(boardViewport.getWidth(), count * slotWidth + 24);
+        boardContainer.setSize(totalWidth, viewH);
+        const bool canScroll = totalWidth > boardViewport.getWidth();
+        previous.setEnabled(canScroll && boardViewport.getViewPositionX() > 0);
+        next.setEnabled(canScroll && boardViewport.getViewPositionX() + boardViewport.getWidth() < totalWidth);
         for (auto& node : nodes)
             node->setVisible(false);
-        firstVisible = page * perPage;
-        lastVisible = juce::jmin(count, firstVisible + perPage);
-        for (int i = firstVisible; i < lastVisible; ++i)
+        int cursorX = count > 0 ? juce::jmax(12, (totalWidth - count * slotWidth) / 2) : 12;
+        for (int i = 0; i < count; ++i)
         {
             const int type = order[zone][static_cast<size_t>(i)];
             const auto id = static_cast<size_t>(type);
             auto& node = *nodes[id];
-            node.setBounds(content.removeFromLeft(cardWidth).reduced(3, 0));
+            node.setBounds(cursorX + 4, 2, slotWidth - 8, viewH - 4);
+            cursorX += slotWidth;
             node.setVisible(true);
             ensureControls(type);
             const auto art = getPedalArt(static_cast<EffectType>(type));
             auto frame = node.getLocalBounds().toFloat().reduced(2).withTrimmedBottom(24).reduced(0, 3);
             const auto image = juce::RectanglePlacement(juce::RectanglePlacement::centred)
                 .appliedTo(art.getBounds().toFloat(), frame);
+            for (size_t n = 0; n < footswitches[id].size(); ++n)
+            {
+                auto& foot = footswitches[id][n];
+                const auto point = pedalSwitches[id][n];
+                foot.setVisible(point.x > 0);
+                if (point.x <= 0) continue;
+                const int r = juce::jmax(6, juce::roundToInt(image.getWidth() * 0.05f));
+                const auto pivot = image.getPosition() + juce::Point<float>(point.x * image.getWidth(), point.y * image.getHeight());
+                foot.setBounds(juce::Rectangle<int>(2*r, 2*r).withCentre(pivot.roundToInt()));
+                foot.art = art;
+                foot.source = {point.x * art.getWidth(), point.y * art.getHeight()};
+                foot.scale = image.getWidth() / art.getWidth();
+            }
             for (size_t k = 0; k < controls[id].size(); ++k)
             {
                 const auto centre = pedalControls[id][k];
@@ -207,14 +229,24 @@ public:
                 const bool treadle = k == 0 && (type == static_cast<int>(EffectType::Volume)
                                               || type == static_cast<int>(EffectType::Wah));
                 const int size = juce::jlimit(18, 44, int(image.getWidth() / (controls[id].size() >= 5 ? 10 : 8)));
-                const int r = treadle ? size : size / 2;
-                controls[id][k]->slider.setBounds(x-r, y-r, 2*r, 2*r);
+                const float capRadius = pedalCapRadii[id][k] * image.getWidth();
+                const int r = juce::jmax(static_cast<int>(std::ceil(capRadius)), treadle ? size : size / 2);
+                const int h = (type == 5) ? juce::jmax(r * 2, juce::roundToInt(image.getHeight() * 0.22f)) : 2 * r;
+                controls[id][k]->slider.setBounds(x - r, y - h / 2, 2 * r, h);
+                auto& face = controls[id][k]->slider;
+                face.art = art;
+                face.source = {centre.x * art.getWidth(), centre.y * art.getHeight()};
+                face.scale = image.getWidth() / art.getWidth();
+                face.radius = capRadius;
+                face.rotary = type != 5 && type != 13 && type != 14;
+                face.isFader = (type == 5);
+                face.isTreadle = treadle;
                 auto& label = controls[id][k]->label;
                 int labelWidth = juce::jlimit(28, 76, int(image.getWidth() / (controls[id].size() >= 5 ? 5 : 4)));
-                int top = y-r-14;
+                int top = y - h / 2 - 14;
                 if ((controls[id].size() == 7 && k >= 4) || (controls[id].size() == 5 && k >= 3 && type != 5)
                     || (controls[id].size() == 4 && k >= 2 && type != 11 && type != 14))
-                    top = y+r+1;
+                    top = y + h / 2 + 1;
                 label.setBounds(x-labelWidth/2, juce::jmax(0, top), labelWidth, 14);
             }
         }
@@ -246,10 +278,11 @@ public:
             if (!rows[zone].contains(details.localPosition))
                 continue;
             const auto& original = order[zone];
-            auto index = lastVisible;
-            for (int i = firstVisible; i < lastVisible; ++i)
+            const int dropX = details.localPosition.x - boardViewport.getX() + boardViewport.getViewPositionX();
+            auto index = static_cast<int>(original.size());
+            for (int i = 0; i < static_cast<int>(original.size()); ++i)
             {
-                if (details.localPosition.x < nodes[static_cast<size_t>(original[static_cast<size_t>(i)])]->getBounds().getCentreX())
+                if (dropX < nodes[static_cast<size_t>(original[static_cast<size_t>(i)])]->getBounds().getCentreX())
                 {
                     index = i;
                     break;
@@ -261,12 +294,22 @@ public:
     }
 
 private:
+    void scrollBoardBy(int deltaSlots)
+    {
+        const int step = juce::jmax(165, boardViewport.getWidth() / 3);
+        const int maxScroll = juce::jmax(0, boardContainer.getWidth() - boardViewport.getWidth());
+        const int nextX = juce::jlimit(0, maxScroll, boardViewport.getViewPositionX() + deltaSlots * step);
+        boardViewport.setViewPosition(nextX, 0);
+        previous.setEnabled(nextX > 0);
+        next.setEnabled(nextX < maxScroll);
+    }
+
     void switchZone(size_t zone)
     {
         currentZone = zone;
         for (size_t z = 0; z < tabs.size(); ++z)
             tabs[z].setToggleState(zone == z, juce::dontSendNotification);
-        page = 0;
+        boardViewport.setViewPosition(0, 0);
         resized();
         select(order[zone].empty() ? -1 : order[zone].front());
     }
@@ -275,9 +318,14 @@ private:
     {
         if (currentZone != zone)
             switchZone(zone);
-        const auto& list = order[zone];
-        page = static_cast<int>(std::find(list.begin(), list.end(), type) - list.begin()) / perPage;
         resized();
+        const auto& nodeBounds = nodes[static_cast<size_t>(type)]->getBounds();
+        const int viewX = boardViewport.getViewPositionX();
+        const int viewW = boardViewport.getWidth();
+        if (nodeBounds.getX() < viewX)
+            boardViewport.setViewPosition(juce::jmax(0, nodeBounds.getX() - 12), 0);
+        else if (nodeBounds.getRight() > viewX + viewW)
+            boardViewport.setViewPosition(juce::jmax(0, nodeBounds.getRight() - viewW + 12), 0);
         select(type);
     }
 
@@ -446,6 +494,14 @@ private:
             // This slider remains an invisible hit area over that knob.
         }
 
+        void drawBubble(juce::Graphics& g, juce::BubbleComponent&, const juce::Point<float>&, const juce::Rectangle<float>& body) override
+        {
+            g.setColour(juce::Colour(0xee141517));
+            g.fillRoundedRectangle(body, 4.0f);
+            g.setColour(juce::Colour(0xffe5ae66));
+            g.drawRoundedRectangle(body.reduced(0.5f), 4.0f, 1.0f);
+        }
+
         void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
                               bool highlighted, bool down) override
         {
@@ -461,20 +517,79 @@ private:
         }
     };
 
+    struct Footswitch : juce::Button
+    {
+        Footswitch() : Button("Footswitch") {}
+        juce::Image art;
+        juce::Point<float> source;
+        float scale = 1;
+        void paintButton(juce::Graphics& g, bool, bool down) override
+        {
+            if (!down || !art.isValid()) return;
+            auto centre = getLocalBounds().toFloat().getCentre();
+            auto circle = getLocalBounds().toFloat().reduced(1);
+            juce::Path clip;
+            clip.addEllipse(circle);
+            g.reduceClipRegion(clip);
+            g.drawImageTransformed(art, juce::AffineTransform::translation(-source.x,-source.y)
+                .scaled(scale, scale*0.82f).translated(centre.x, centre.y + circle.getHeight()*0.09f));
+        }
+    };
+    std::array<std::array<Footswitch, 2>, PluginPedalRack::size> footswitches;
+
     struct Knob
     {
+        struct Dial : juce::Slider
+        {
+            juce::Image art;
+            juce::Point<float> source;
+            float scale = 1, radius = 0;
+            bool rotary = false;
+            bool isFader = false;
+            bool isTreadle = false;
+            void paint(juce::Graphics& g) override
+            {
+                const float norm = static_cast<float>(valueToProportionOfLength(getValue()));
+                if (rotary)
+                {
+                    paintRenderedDial(g, art, source, getLocalBounds().toFloat().getCentre(),
+                        scale, radius, 0.877f, (norm - 0.5f) * 4.7f);
+                    return;
+                }
+                const auto b = getLocalBounds().toFloat();
+                if (isFader)
+                {
+                    const float y = b.getBottom() - 5.0f - norm * (b.getHeight() - 10.0f);
+                    auto cap = juce::Rectangle<float>(b.getCentreX() - 7.0f, y - 4.0f, 14.0f, 8.0f);
+                    g.setColour(juce::Colours::black.withAlpha(0.6f));
+                    g.fillRoundedRectangle(cap.translated(0.0f, 1.5f), 2.0f);
+                    g.setColour(juce::Colour(0xffcfd4dc));
+                    g.fillRoundedRectangle(cap, 2.0f);
+                    g.setColour(juce::Colour(0xff1a1c20));
+                    g.drawLine(cap.getX() + 2.0f, y, cap.getRight() - 2.0f, y, 1.4f);
+                }
+                else if (isTreadle)
+                {
+                    auto bar = juce::Rectangle<float>(b.getRight() - 6.0f, b.getY() + 4.0f, 4.0f, b.getHeight() - 8.0f);
+                    g.setColour(juce::Colours::black.withAlpha(0.65f));
+                    g.fillRoundedRectangle(bar, 2.0f);
+                    g.setColour(juce::Colour(0xffe5ae66));
+                    g.fillRoundedRectangle(bar.withTrimmedTop(bar.getHeight() * (1.0f - norm)), 2.0f);
+                }
+            }
+        };
         ~Knob() { slider.setLookAndFeel(nullptr); }
         juce::Label label;
-        juce::Slider slider;
+        Dial slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
     juce::AudioProcessorValueTreeState& state;
     juce::ComboBox browser;
     std::array<juce::TextButton, 3> tabs;
     size_t currentZone = 0;
-    int perPage = 1;
+    juce::Viewport boardViewport;
+    juce::Component boardContainer;
     juce::TextButton previous {"<"}, next {">"};
-    int page = 0, firstVisible = 0, lastVisible = 0;
     std::unique_ptr<GearCardButton> browserCard;
     juce::TextButton add { "Add" }, remove { "Remove" };
     juce::ToggleButton bypass { "Bypass" };

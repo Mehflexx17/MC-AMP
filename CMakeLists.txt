@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MC_AMP VERSION 1.8.1 LANGUAGES C CXX)
+project(MC_AMP VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -174,6 +174,14 @@ juce_add_plugin(MC_AMP_FX
     NEEDS_MIDI_INPUT TRUE
     VST3_CATEGORIES Fx
 )
+if(WIN32)
+    # Rebuild Explorer's version resource when JUCE regenerates its metadata.
+    foreach(target IN ITEMS MC_AMP MC_AMP_FX)
+        get_target_property(juce_gen_dir ${target} JUCE_GENERATED_SOURCES_DIRECTORY)
+        add_custom_command(OUTPUT "${juce_gen_dir}/${target}_resources.rc" APPEND
+            DEPENDS "${juce_gen_dir}/Info.txt")
+    endforeach()
+endif()
 target_sources(MC_AMP_FX PRIVATE Source/Plugin/PluginProcessor.cpp)
 target_link_libraries(MC_AMP_FX PRIVATE MC_AMP_Core MC_AMP_GearArt juce::juce_audio_processors juce::juce_audio_utils)
 target_include_directories(MC_AMP_FX SYSTEM PRIVATE
@@ -190,6 +198,7 @@ enable_testing()
 add_executable(MC_AMP_Tests
     Tests/TestMain.cpp
     Tests/LocalizationTests.cpp
+    Tests/RenderedDialTests.cpp
     Tests/SettingsTests.cpp
     Tests/AudioEngineTests.cpp
     Tests/DspTests.cpp

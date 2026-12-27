@@ -14,6 +14,8 @@ def project(scene, point):
 
 source, output = map(Path, sys.argv[sys.argv.index("--") + 1:])
 rows = []
+radii = []
+switches = []
 for index in range(18):
     bpy.ops.wm.open_mainfile(filepath=str(source.resolve() / f"pedal_{index:02d}.blend"))
     scene = bpy.context.scene
@@ -29,10 +31,20 @@ for index in range(18):
         controls = [obj.location for obj in sorted(objects, key=lambda o: o.name)
                     if obj.name == prefix or obj.name.startswith(prefix + ".")]
         if index != 5:
-            controls = [point - Vector((0, 0.07, 0)) for point in controls]
+            controls = [Vector((obj.location.x, obj.location.y, 0.73)) for obj in sorted(objects, key=lambda o: o.name)
+                        if obj.name == "Dial" or obj.name.startswith("Dial.")]
+    dials = sorted((obj for obj in objects if obj.name == "Dial" or obj.name.startswith("Dial.")), key=lambda obj: obj.name)
+    sizes = [obj.dimensions.x / (2 * scene.camera.data.ortho_scale) for obj in dials] if index not in (5, 13, 14) else [0] * len(controls)
+    radii.append("    {{" + ", ".join(f"{r:.8f}f" for r in sizes) + "}}")
+    feet = [obj for obj in objects if obj.name == "Footswitch" or obj.name.startswith("Footswitch.")]
+    switches.append("    {{" + ", ".join(project(scene, Vector((obj.location.x, obj.location.y, 0.68))) for obj in feet) + "}}")
     assert len(controls) == [4, 5, 3, 3, 3, 5, 7, 3, 4, 4, 4, 4, 3, 2, 4, 2, 3, 4][index]
     rows.append("    {{" + ", ".join(project(scene, p) for p in controls) + "}}")
 output.write_text("#pragma once\n\n#include <array>\n#include <juce_gui_basics/juce_gui_basics.h>\n\n"
                   "namespace mcamp\n{\n// Generated with tools/blender/export_pedal_controls.py.\n"
                   "inline const std::array<std::array<juce::Point<float>, 7>, 18> pedalControls {{\n"
-                  + ",\n".join(rows) + "\n}};\n}\n", encoding="utf-8")
+                  + ",\n".join(rows) + "\n}};\n"
+                  "inline constexpr std::array<std::array<float, 7>, 18> pedalCapRadii {{\n"
+                  + ",\n".join(radii) + "\n}};\n"
+                  "inline const std::array<std::array<juce::Point<float>, 2>, 18> pedalSwitches {{\n"
+                  + ",\n".join(switches) + "\n}};\n}\n", encoding="utf-8")

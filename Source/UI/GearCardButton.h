@@ -17,8 +17,10 @@ inline juce::Image studioImage(const juce::String& prefix, int index)
 inline void drawGearCable(juce::Graphics& graphics, juce::Rectangle<float> strip)
 {
     const auto y = strip.getCentreY();
-    graphics.setColour(juce::Colour(0xffb87345));
-    graphics.drawLine(strip.getX(), y, strip.getRight(), y, 1.5f);
+    graphics.setColour(juce::Colours::black.withAlpha(0.55f));
+    graphics.drawLine(strip.getX(), y + 1.5f, strip.getRight(), y + 1.5f, 3.0f);
+    graphics.setColour(juce::Colour(0xffc77b42));
+    graphics.drawLine(strip.getX(), y, strip.getRight(), y, 2.0f);
 }
 
 class GearCardButton : public GearDragButton<juce::Button>
@@ -59,30 +61,49 @@ public:
 
         if (studioTile)
         {
-            g.setColour(juce::Colour(getToggleState() ? 0xff423529 : isMouseOver ? 0xff363538 : 0xff212124));
-            g.fillRect(b);
-            auto text = b.removeFromBottom(18);
+            const bool active = getToggleState();
+            const auto topCol = active ? juce::Colour(0xff3b2f24)
+                              : (isMouseOver ? juce::Colour(0xff2e2f34) : juce::Colour(0xff1e1f23));
+            const auto botCol = active ? juce::Colour(0xff241d17) : juce::Colour(0xff151619);
+            juce::ColourGradient grad(topCol, b.getX(), b.getY(), botCol, b.getX(), b.getBottom(), false);
+            g.setGradientFill(grad);
+            g.fillRoundedRectangle(b, 6.0f);
+            g.setColour(juce::Colours::white.withAlpha(active ? 0.14f : 0.06f));
+            g.drawLine(b.getX() + 5.0f, b.getY() + 1.0f, b.getRight() - 5.0f, b.getY() + 1.0f, 1.0f);
+            auto text = b.removeFromBottom(18.0f);
             g.setOpacity(1.0f);
-            g.drawImage(art, b.reduced(3, 1), juce::RectanglePlacement::centred);
-            g.setColour(juce::Colour(getToggleState() ? 0xffffb35e : 0xffd7d6d3));
+            g.drawImage(art, b.reduced(4.0f, 2.0f), juce::RectanglePlacement::centred);
+            g.setColour(juce::Colour(active ? 0xffffb866 : 0xffd7d6d3));
             g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
             g.drawFittedText(getButtonText(), text.toNearestInt(), juce::Justification::centred, 1, 0.77f);
-            if (getToggleState())
-                g.drawRect(getLocalBounds().reduced(2), 1);
+            g.setColour(active ? juce::Colour(0xffe5ae66)
+                               : (isMouseOver ? juce::Colour(0xff4c4e56) : juce::Colour(0xff2d2f36)));
+            g.drawRoundedRectangle(b.getX(), b.getY(), b.getWidth(), b.getHeight() + 18.0f, 6.0f, active ? 1.5f : 1.0f);
             return;
         }
         if (pedalboardStyle)
         {
-            auto title = b.removeFromBottom(24);
-            g.setColour(juce::Colours::black.withAlpha(0.34f));
-            g.fillEllipse(b.withTrimmedTop(b.getHeight() * 0.64f).reduced(3, 5));
-            g.setOpacity(powered ? 1.0f : 0.36f);
-            g.drawImage(art, b.reduced(0, 3), juce::RectanglePlacement::centred);
+            auto title = b.removeFromBottom(24.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.45f));
+            g.fillEllipse(b.withTrimmedTop(b.getHeight() * 0.68f).reduced(6.0f, 4.0f));
+            g.setOpacity(powered ? 1.0f : 0.58f);
+            g.drawImage(art, b.reduced(0.0f, 3.0f), juce::RectanglePlacement::centred);
+            g.setOpacity(1.0f);
+            if (getToggleState())
+            {
+                g.setColour(juce::Colour(0xffe5ae66).withAlpha(0.55f));
+                g.drawRoundedRectangle(b.reduced(1.0f), 8.0f, 1.5f);
+            }
+            const auto led = juce::Rectangle<float>(title.getX() + 6.0f, title.getCentreY() - 4.0f, 8.0f, 8.0f);
+            if (powered)
+            {
+                g.setColour(juce::Colour(0xff4df25b).withAlpha(0.32f));
+                g.fillEllipse(led.expanded(3.0f));
+            }
+            g.setColour(juce::Colour(powered ? 0xff7df085 : 0xff5e6064));
+            g.fillEllipse(led);
             g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
             g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-            g.setColour(juce::Colour(powered ? 0xff8deb84 : 0xff8a8986));
-            g.fillEllipse(title.getX()+5, title.getCentreY()-4, 8, 8);
-            g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
             g.drawFittedText(getButtonText(), title.toNearestInt(), juce::Justification::centred, 1);
             return;
         }

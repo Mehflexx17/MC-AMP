@@ -142,7 +142,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             gFontNormal = CreateFontW(16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
 
-            HWND hTitle = CreateWindowW(L"STATIC", L"MC AMP v1.8.0 - Kurulum Sihirbazi",
+            HWND hTitle = CreateWindowW(L"STATIC", L"MC AMP v2.0.0 - Kurulum Sihirbazi",
                                         WS_CHILD | WS_VISIBLE, 22, 18, 440, 28, hwnd, nullptr, nullptr, nullptr);
             SendMessageW(hTitle, WM_SETFONT, reinterpret_cast<WPARAM>(gFontTitle), TRUE);
 
@@ -226,7 +226,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int nCmdShow)
     const int sx = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
     const int sy = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
 
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"MC AMP v1.8.0 Kurulum",
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"MC AMP v2.0.0 Kurulum",
                                 WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                                 sx, sy, w, h, nullptr, nullptr, hInstance, nullptr);
     ShowWindow(hwnd, nCmdShow);

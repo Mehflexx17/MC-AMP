@@ -1,4 +1,5 @@
 #include "Audio/AsioBridge.h"
+#include "StudioDeviceSettings.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
@@ -31,6 +32,7 @@ public:
 
         window = std::make_unique<juce::StandaloneFilterWindow>(
             getApplicationName(), juce::Colour(0xff101113), std::move(holder));
+        openStudioDeviceSettings = [this] { window->getPluginHolder()->showAudioSettingsDialog(); };
         window->setVisible(true);
     }
 
@@ -46,6 +48,7 @@ public:
 
     void shutdown() override
     {
+        openStudioDeviceSettings = {};
         window.reset();
         properties.saveIfNeeded();
     }
