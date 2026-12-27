@@ -271,6 +271,8 @@ public:
             g.reduceClipRegion(stageBounds);
             g.drawImage(stage == 0 ? ampArt : wahArt, stage == 0 ? ampFrame() : scene.reduced(10), juce::RectanglePlacement::centred);
         }
+        if (stage == 0 && !pedalEditor.isVisible())
+            drawDials(g);
         if (stage == 1)
         {
             g.setFont(juce::FontOptions(14.0f));
@@ -547,20 +549,14 @@ private:
         {
             const auto c = dialCentre(i);
             auto* param = parameters.getParameter(dialParameter(i));
+            const auto frame = ampFrame();
+            const int px = juce::roundToInt((c.x - frame.getX()) / frame.getWidth() * ampArt.getWidth());
+            const int py = juce::roundToInt((c.y - frame.getY()) / frame.getHeight() * ampArt.getHeight());
+            const int sourceSize = juce::jmax(8, juce::roundToInt(size / frame.getWidth() * ampArt.getWidth()));
+            const auto crop = ampArt.getClippedImage({px - sourceSize, py - sourceSize, sourceSize * 2, sourceSize * 2});
             const float angle = (param->getValue() - 0.5f) * 4.7f;
-            const juce::Point<float> dir(std::sin(angle), -std::cos(angle));
-            g.setColour(juce::Colour(headIndex % 2 ? 0xffe1cfac : 0xff191919));
-            g.fillEllipse(c.x-size, c.y-size, 2*size, 2*size);
-            g.setColour(juce::Colour(headIndex % 2 ? 0xff171719 : 0xffffdfab));
-            g.drawLine({c + dir * (size * 0.25f), c + dir * size}, 2);
-            auto label = juce::Rectangle<float>(juce::jmin(70.f, dialCentre(1).getDistanceFrom(dialCentre(0))-1), 15)
-                .withCentre({c.x, c.y + size + 10});
-            g.setColour(juce::Colour(0xde151515));
-            g.fillRoundedRectangle(label, 2);
-            g.setColour(juce::Colour(0xfff1e3c8));
-            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-            const char* names[] = {"Gain","Bass","Mid","Treble","Presence","Master","Input","Output","Mix B"};
-            g.drawFittedText(names[i], label.toNearestInt(), juce::Justification::centred, 1);
+            g.drawImageTransformed(crop, juce::AffineTransform::translation(c.x - size, c.y - size)
+                .rotated(angle, size, size), false);
             if (i == activeDial || c.getDistanceFrom(getMouseXYRelative().toFloat()) < 16)
             {
                 auto tag = juce::Rectangle<float>(126, 22).withCentre({c.x, c.y - size - 16});
