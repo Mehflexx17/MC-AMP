@@ -91,55 +91,6 @@ file(GLOB STUDIO_ART CONFIGURE_DEPENDS "Assets/Studio/*.png")
 juce_add_binary_data(MC_AMP_GearArt NAMESPACE GearArt HEADER_NAME GearArt.h
     SOURCES ${STUDIO_ART} Assets/Blender/amp.png Assets/Blender/cabinet.png ${MC_AMP_PEDAL_ART})
 
-juce_add_gui_app(MC_AMP
-    PRODUCT_NAME "MC AMP"
-    COMPANY_NAME "MC AMP Open Source"
-    BUNDLE_ID "org.mcamp.standalone"
-    VERSION "${PROJECT_VERSION}"
-    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mca_icon.png"
-    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mca_icon.png"
-)
-
-if(WIN32)
-    # JUCE's resource rule does not depend on its version metadata input.
-    # Refresh the generated resource when CMake configures the application.
-    get_target_property(mcamp_info MC_AMP JUCE_INFO_FILE)
-    get_target_property(mcamp_generated MC_AMP JUCE_GENERATED_SOURCES_DIRECTORY)
-    add_custom_command(OUTPUT "${mcamp_generated}/MC_AMP_resources.rc"
-        APPEND DEPENDS "${mcamp_info}")
-endif()
-
-target_sources(MC_AMP
-    PRIVATE
-        Source/Application/Main.cpp
-        Source/Application/MainWindow.cpp
-        Source/UI/LookAndFeel_McAmp.cpp
-        Source/UI/MainComponent.cpp
-        Source/UI/HomeView.cpp
-        Source/UI/AmplifierView.cpp
-        Source/UI/StompboxPedalComponent.cpp
-        Source/UI/EffectsView.cpp
-        Source/UI/MidiView.cpp
-        Source/UI/PresetsView.cpp
-        Source/UI/LevelMeterComponent.cpp
-        Source/UI/SettingsView.cpp
-)
-
-target_link_libraries(MC_AMP
-    PRIVATE
-        MC_AMP_Core
-        MC_AMP_GearArt
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
-        juce::juce_recommended_warning_flags
-)
-
-target_compile_definitions(MC_AMP
-    PRIVATE
-        JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:MC_AMP,JUCE_PRODUCT_NAME>"
-        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:MC_AMP,JUCE_VERSION>"
-)
-
 # Automated Tests
 include(FetchContent)
 FetchContent_Declare(mcamp_nam
@@ -159,7 +110,6 @@ target_compile_definitions(MC_AMP_NAM PUBLIC NOMINMAX NAM_SAMPLE_FLOAT)
 set_source_files_properties(Source/Audio/AudioEngine.cpp PROPERTIES
     COMPILE_DEFINITIONS "NOMINMAX;NAM_SAMPLE_FLOAT"
     INCLUDE_DIRECTORIES "${mcamp_nam_SOURCE_DIR}/NAM;${mcamp_nam_SOURCE_DIR}/Dependencies/eigen;${mcamp_nam_SOURCE_DIR}/Dependencies/nlohmann")
-target_sources(MC_AMP PRIVATE $<TARGET_OBJECTS:MC_AMP_NAM>)
 if(MSVC)
     target_compile_options(MC_AMP_NAM PRIVATE /EHsc)
 endif()
@@ -176,7 +126,7 @@ juce_add_plugin(MC_AMP_FX
 )
 if(WIN32)
     # Rebuild Explorer's version resource when JUCE regenerates its metadata.
-    foreach(target IN ITEMS MC_AMP MC_AMP_FX)
+    foreach(target IN ITEMS MC_AMP_FX)
         get_target_property(juce_gen_dir ${target} JUCE_GENERATED_SOURCES_DIRECTORY)
         add_custom_command(OUTPUT "${juce_gen_dir}/${target}_resources.rc" APPEND
             DEPENDS "${juce_gen_dir}/Info.txt")
