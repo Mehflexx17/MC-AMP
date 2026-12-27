@@ -313,7 +313,15 @@ public:
             g.drawImage(stage == 0 ? ampArt : wahArt, stage == 0 ? ampFrame() : scene.reduced(10), juce::RectanglePlacement::centred);
         }
         if (stage == 0 && !pedalEditor.isVisible())
+        {
             drawDials(g);
+            drawAmpSwitches(g);
+            if (parameters.getRawParameterValue("ampBypass")->load() >= 0.5f)
+            {
+                g.setColour(juce::Colours::black.withAlpha(0.28f));
+                g.fillRoundedRectangle(scene, 12);
+            }
+        }
         if (stage == 1)
         {
             g.setFont(juce::FontOptions(14.0f));
@@ -332,8 +340,7 @@ public:
 
     juce::Rectangle<float> ampFrame() const
     {
-        auto r = stageBounds.toFloat();
-        return r.expanded(r.getWidth() * 0.08f, r.getHeight() * 0.06f);
+        return stageBounds.toFloat().reduced(10.0f, 6.0f);
     }
 
     void resized() override
@@ -593,6 +600,81 @@ private:
         }
     }
 
+    juce::Point<float> ampSocketCentre(bool rightSide) const
+    {
+        constexpr float widths[] = {5.3f, 5.8f, 5, 4.75f, 5.1f, 5.6f};
+        const auto r = juce::RectanglePlacement(juce::RectanglePlacement::centred)
+            .appliedTo(ampArt.getBounds().toFloat(), ampFrame());
+        const int modelId = juce::jmax(0, headIndex);
+        const float halfW = widths[modelId % 6] * 0.5f - 0.44f;
+        const float x = rightSide ? halfW : -halfW;
+        const float z = modelId == 1 || modelId == 4 || modelId == 6 || modelId == 10 ? 0.39f : -0.39f;
+        return r.getCentre() + juce::Point<float>(0.99655f*x - 0.0893f, 0.0136f*x + 0.1755f - 0.9865f*z)
+            * (r.getWidth() / 6.6f);
+    }
+
+    void drawAmpSwitches(juce::Graphics& g)
+    {
+        const bool ampOn = parameters.getRawParameterValue("ampBypass")->load() < 0.5f;
+        const bool dynOn = parameters.getRawParameterValue("ampDynamics")->load() >= 0.5f;
+
+        // Left socket: POWER rocker switch (toggles ampBypass)
+        {
+            const auto c = ampSocketCentre(false);
+            auto housing = juce::Rectangle<float>(22.0f, 28.0f).withCentre(c);
+            g.setColour(juce::Colour(0xff101114));
+            g.fillRoundedRectangle(housing.expanded(2.0f), 3.5f);
+            g.setColour(juce::Colour(0xff464952));
+            g.drawRoundedRectangle(housing.expanded(2.0f), 3.5f, 1.0f);
+            if (ampOn)
+            {
+                g.setColour(juce::Colour(0xffff3b28).withAlpha(0.32f));
+                g.fillEllipse(housing.expanded(7.0f));
+            }
+            juce::ColourGradient rocker(
+                juce::Colour(ampOn ? 0xffe83a28 : 0xff4c2420), housing.getX(), housing.getY(),
+                juce::Colour(ampOn ? 0xff9e1a10 : 0xff261412), housing.getX(), housing.getBottom(), false);
+            g.setGradientFill(rocker);
+            g.fillRoundedRectangle(housing.reduced(1.5f), 2.5f);
+            g.setColour(juce::Colours::white.withAlpha(ampOn ? 0.35f : 0.10f));
+            g.drawLine(housing.getX() + 3.0f, housing.getY() + 3.0f, housing.getRight() - 3.0f, housing.getY() + 3.0f, 1.2f);
+            auto lbl = juce::Rectangle<float>(44.0f, 13.0f).withCentre({ c.x, housing.getBottom() + 9.0f });
+            g.setColour(juce::Colour(0xce141517));
+            g.fillRoundedRectangle(lbl, 2.5f);
+            g.setColour(juce::Colour(ampOn ? 0xffffd28a : 0xff9aa0aa));
+            g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+            g.drawText("POWER", lbl.toNearestInt(), juce::Justification::centred);
+        }
+
+        // Right socket: DYN toggle switch (toggles ampDynamics)
+        {
+            const auto c = ampSocketCentre(true);
+            auto housing = juce::Rectangle<float>(20.0f, 20.0f).withCentre(c);
+            g.setColour(juce::Colour(0xff14161a));
+            g.fillEllipse(housing.expanded(2.0f));
+            g.setColour(juce::Colour(dynOn ? 0xffe5ae66 : 0xff5a5e68));
+            g.drawEllipse(housing.expanded(2.0f), 1.3f);
+            auto led = juce::Rectangle<float>(7.0f, 7.0f).withCentre({ c.x, c.y - 17.0f });
+            if (dynOn)
+            {
+                g.setColour(juce::Colour(0xffe5ae66).withAlpha(0.35f));
+                g.fillEllipse(led.expanded(3.0f));
+            }
+            g.setColour(juce::Colour(dynOn ? 0xffffbe5c : 0xff3b3e46));
+            g.fillEllipse(led);
+            juce::ColourGradient bat(juce::Colour(0xffd8dde6), c.x - 3.0f, c.y,
+                                     juce::Colour(0xff6b707a), c.x + 3.0f, c.y, false);
+            g.setGradientFill(bat);
+            g.fillRoundedRectangle(c.x - 3.0f, dynOn ? c.y - 10.0f : c.y - 2.0f, 6.0f, 12.0f, 2.5f);
+            auto lbl = juce::Rectangle<float>(38.0f, 13.0f).withCentre({ c.x, housing.getBottom() + 12.0f });
+            g.setColour(juce::Colour(0xce141517));
+            g.fillRoundedRectangle(lbl, 2.5f);
+            g.setColour(juce::Colour(dynOn ? 0xffffd28a : 0xff9aa0aa));
+            g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+            g.drawText("DYN", lbl.toNearestInt(), juce::Justification::centred);
+        }
+    }
+
     // Project the Blender dial centres using the orthographic camera in studio.py.
     juce::Point<float> dialCentre(int index) const
     {
@@ -669,7 +751,11 @@ private:
                 hoveredDial = nextHover;
                 repaint(stageBounds);
             }
-            setMouseCursor(hoveredDial >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+            const bool onSwitch = ampSocketCentre(false).getDistanceFrom(event.position) < 20.0f
+                               || ampSocketCentre(true).getDistanceFrom(event.position) < 20.0f;
+            setMouseCursor(hoveredDial >= 0 ? juce::MouseCursor::UpDownResizeCursor
+                         : onSwitch ? juce::MouseCursor::PointingHandCursor
+                                    : juce::MouseCursor::NormalCursor);
         }
     }
 
@@ -686,6 +772,18 @@ private:
     {
         if (stage == 0 && stageBounds.contains(event.getPosition()))
         {
+            if (ampSocketCentre(false).getDistanceFrom(event.position) < 20.0f)
+            {
+                switches[0].triggerClick();
+                repaint(stageBounds);
+                return;
+            }
+            if (ampSocketCentre(true).getDistanceFrom(event.position) < 20.0f)
+            {
+                switches[1].triggerClick();
+                repaint(stageBounds);
+                return;
+            }
             float nearest = 18;
             for (int i = 0; i < 6 + headIndex % 4; ++i)
             {
@@ -990,8 +1088,8 @@ private:
             controls[i].label.setVisible(visible);
             controls[i].slider.setVisible(visible);
         }
-        switches[0].setVisible(stage == 0);
-        switches[1].setVisible(stage == 0);
+        switches[0].setVisible(false);
+        switches[1].setVisible(false);
         switches[2].setVisible(stage == 2);
         switches[3].setVisible(stage == 1);
         resized();

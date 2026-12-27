@@ -552,8 +552,19 @@ private:
                 const float norm = static_cast<float>(valueToProportionOfLength(getValue()));
                 if (rotary)
                 {
-                    paintRenderedDial(g, art, source, getLocalBounds().toFloat().getCentre(),
-                        scale, radius, 0.877f, (norm - 0.5f) * 4.7f);
+                    const auto c = getLocalBounds().toFloat().getCentre();
+                    const float tickIn = radius + 1.5f;
+                    const float tickOut = radius + 4.5f;
+                    for (int i = 0; i <= 10; ++i)
+                    {
+                        const float a = -2.35f + (static_cast<float>(i) / 10.0f) * 4.7f - juce::MathConstants<float>::halfPi;
+                        g.setColour(i <= static_cast<int>(norm * 10.0f)
+                            ? juce::Colour(0xffe5ae66).withAlpha(0.85f)
+                            : juce::Colours::white.withAlpha(0.28f));
+                        g.drawLine(c.x + std::cos(a) * tickIn, c.y + std::sin(a) * tickIn,
+                                   c.x + std::cos(a) * tickOut, c.y + std::sin(a) * tickOut, 1.1f);
+                    }
+                    paintRenderedDial(g, art, source, c, scale, radius, 0.877f, (norm - 0.5f) * 4.7f);
                     return;
                 }
                 const auto b = getLocalBounds().toFloat();

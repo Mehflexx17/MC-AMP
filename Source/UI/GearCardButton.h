@@ -11,7 +11,10 @@ inline juce::Image studioImage(const juce::String& prefix, int index)
     int bytes = 0;
     const auto key = prefix + juce::String(index) + "_png";
     const auto* data = GearArt::getNamedResource(key.toRawUTF8(), bytes);
-    return data ? juce::ImageCache::getFromMemory(data, bytes) : juce::Image{};
+    if (!data)
+        return {};
+    const auto raw = juce::ImageCache::getFromMemory(data, bytes);
+    return makeCrispHdImage(raw, key.hashCode64() ^ 0x48443278LL);
 }
 
 inline void drawGearCable(juce::Graphics& graphics, juce::Rectangle<float> strip)
