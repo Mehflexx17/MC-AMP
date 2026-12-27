@@ -42,6 +42,7 @@ public:
         addAndMakeVisible(add);
         addAndMakeVisible(remove);
         addAndMakeVisible(bypass);
+        bypass.setLookAndFeel(&faceLook);
         add.onClick = [this]
         {
             const int type = browser.getSelectedId() - 1;
@@ -410,6 +411,7 @@ private:
                 knob->slider.setMouseDragSensitivity(160);
                 knob->slider.setDoubleClickReturnValue(true, parameter.defaultVal);
                 knob->slider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+                knob->slider.onValueChange = [this] { repaint(); };
                 knobs.push_back(std::move(knob));
             }
         }
@@ -427,6 +429,11 @@ private:
             const float radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.31f;
             const float angle = start + value * (end - start);
             const juce::Point<float> direction {std::sin(angle), -std::cos(angle)};
+            graphics.setColour(juce::Colour(0xff0c0d0f));
+            graphics.fillEllipse(bounds.reduced(1.0f));
+            graphics.setColour(juce::Colour(0xff555a61));
+            graphics.drawEllipse(bounds.reduced(1.0f), 1.2f);
+            graphics.setColour(juce::Colour(0xffb0b5bb));
             if (slider.isMouseOverOrDragging() || slider.hasKeyboardFocus(false))
             {
                 graphics.setColour(juce::Colour(0xb482dfc5));
@@ -434,6 +441,20 @@ private:
             }
             graphics.setColour(juce::Colour(0xffa4f2d9));
             graphics.drawLine({centre + direction * (radius * 0.48f), centre + direction * radius}, 2.0f);
+        }
+
+        void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
+                              bool highlighted, bool down) override
+        {
+            auto b = button.getLocalBounds().toFloat().reduced(2.0f);
+            const bool on = button.getToggleState();
+            g.setColour(on ? juce::Colour(0xffc77936) : juce::Colour(0xff202226));
+            g.fillRoundedRectangle(b.translated(0.0f, down ? 2.0f : 0.0f), 5.0f);
+            g.setColour(on ? juce::Colour(0xffffd28c) : juce::Colour(0xff6d7075));
+            g.drawRoundedRectangle(b, 5.0f, 1.2f);
+            g.setColour(on ? juce::Colour(0xff171311) : juce::Colour(0xffd4d6d9));
+            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+            g.drawText(on ? "ON" : "OFF", b, juce::Justification::centred);
         }
     };
 
