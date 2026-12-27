@@ -1,0 +1,23 @@
+MC AMP - GERI DONUS NOTU
+
+Son yayımlanmış çalışan paket: v2.2.5
+EXE: release_new/v2.2.5/MC AMP FX.exe
+GitHub: https://github.com/Mehflexx17/MC-AMP/releases/tag/v2.2.5
+
+Yapılanlar:
+- Sağ ekipman paneline Speakers/Microphone/Studio sekmeleri eklendi.
+- Kabin içi hoparlör seçimi için speaker driver seçicisi kaynak koda eklendi.
+- Hoparlör seçimi ses filtresine bağlandı ve preset JSON'una kaydediliyor.
+- docs/media içindeki eski görseller silinip yeni ekran görüntüleri eklendi.
+- README yeni ekran görüntülerine göre güncellendi.
+- UI gereksiz yeniden çizimleri azaltıldı.
+
+Geri alma:
+1. GitHub'dan v2 dalını klonla.
+2. Eski çalışan paketi kullanmak için v2.2.5 release ZIP'ini indir.
+3. Son kaynak değişikliklerini geri almak için git revert b1ee55f komutunu kullan.
+
+Eksik/kalan işler:
+- v2.2.6 derlemesi ve release deployu tamamlanmadı.
+- VR Tech tarzı dairesel hoparlör/mikrofon konum editörü sonraki UI işidir.
+- Yeni tanıtım videosu çekilmedi.
