@@ -252,6 +252,7 @@ public:
         if (pedalEditor.isVisible())
             return;
         auto scene = stageBounds.toFloat();
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
         g.setColour(juce::Colour(0xff101416));
         g.fillRoundedRectangle(scene, 12);
         {
@@ -270,8 +271,6 @@ public:
             g.reduceClipRegion(stageBounds);
             g.drawImage(stage == 0 ? ampArt : wahArt, stage == 0 ? ampFrame() : scene.reduced(10), juce::RectanglePlacement::centred);
         }
-        if (stage == 0)
-            drawDials(g);
         if (stage == 1)
         {
             g.setFont(juce::FontOptions(14.0f));
