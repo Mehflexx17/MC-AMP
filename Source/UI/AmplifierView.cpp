@@ -171,6 +171,13 @@ AmplifierView::AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetMa
     cabStatusLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     cabStatusLabel.setColour(juce::Label::textColourId, Theme::textPrimary);
     addChildComponent(cabStatusLabel);
+    speakerDriverChoice.addItemList({ "Brit V30", "Green 25", "Cream 65", "Alnico Blue", "US Jensen", "Modern 75" }, 1);
+    speakerDriverChoice.onChange = [this]
+    {
+        audioEngine.getCabinet().setSpeakerDriver(speakerDriverChoice.getSelectedId() - 1);
+        refreshFromEngine();
+    };
+    addChildComponent(speakerDriverChoice);
 
     auto setupMixKnob = [this](KnobUnit& k, double min, double max, double val, const juce::String& suffix)
     {
@@ -829,6 +836,7 @@ void AmplifierView::refreshFromEngine()
                                ? tr("cab.custom_ir", cab.getCustomIrFile().getFileName())
                                : tr(cabKeys[juce::jlimit(0, 9, static_cast<int>(cab.getSelectedCabinet()))]),
                            juce::dontSendNotification);
+    speakerDriverChoice.setSelectedId(cab.getSpeakerDriver() + 1, juce::dontSendNotification);
 
     updatingUi = false;
     rebuildGearBrowser();
@@ -1261,6 +1269,7 @@ void AmplifierView::resized()
         mixArea.removeFromLeft(static_cast<int>(area.getWidth() * 0.45f));
         auto topR = mixArea.removeFromTop(28);
         cabStatusLabel.setBounds(topR.removeFromLeft(185));
+        speakerDriverChoice.setBounds(topR.removeFromLeft(145));
         loadIrBtn.setBounds(topR.removeFromLeft(130));
         cabBypassBtn.setBounds(topR.removeFromRight(80));
         mixArea.removeFromTop(8);

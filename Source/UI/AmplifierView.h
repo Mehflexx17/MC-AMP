@@ -22,7 +22,7 @@ class AmplifierView : public juce::Component,
 {
 public:
     enum class StageMode { AmpHead = 0, Pedalboard = 1, CabinetMixer = 2, Tuner = 3 };
-    enum class GearTab { Amps = 0, Pedals = 1, Cabs = 2 };
+    enum class GearTab { Amps = 0, Pedals = 1, Cabs = 2, Speakers = 3 };
 
     AmplifierView(AudioEngine& audioEngineIn, PresetManager& presetManagerIn);
     ~AmplifierView() override;
@@ -90,6 +90,7 @@ private:
     juce::TextButton cabBypassBtn;
     juce::TextButton loadIrBtn;
     juce::Label cabStatusLabel;
+    juce::ComboBox speakerDriverChoice;
     std::array<std::unique_ptr<juce::TextButton>, 4> micModelButtons;
     KnobUnit micAxisKnob;
     KnobUnit micDistKnob;
@@ -119,6 +120,7 @@ private:
     juce::TextButton tabAmpsBtn;
     juce::TextButton tabPedalsBtn;
     juce::TextButton tabCabsBtn;
+    juce::TextButton tabSpeakersBtn;
     juce::Viewport gearViewport;
     juce::Component gearGridContainer;
     std::vector<std::unique_ptr<juce::Button>> gearCards;

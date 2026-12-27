@@ -2,31 +2,29 @@
 
 **MC AMP**, C++20 ve JUCE 8 kullanılarak sıfırdan geliştirilmiş, ücretsiz ve açık kaynaklı (**GPL-3.0**) profesyonel bir Windows x64 gitar amfisi, efekt işlemcisi, altyapı çalar ve kayıt stüdyosu uygulamasıdır.
 
-> **Son Sürüm İndir (Kurulum Paketi):** [MC AMP FX v2.2.0 (Windows x64)](https://github.com/Mehflexx17/MC-AMP/releases/latest)
+> **Son Sürüm İndir (Kurulum Paketi):** [MC AMP FX v2.2.5 (Windows x64)](https://github.com/Mehflexx17/MC-AMP/releases/latest)
 
 ---
 
 ## Tanıtım Videosu
 
-https://github.com/Mehflexx17/MC-AMP/raw/main/docs/media/tanitim.mp4
-
-*(Videoyu eklemek için 1 dakikalık `.mp4` dosyanızı `docs/media/tanitim.mp4` adıyla bu klasöre yüklemeniz yeterlidir.)*
+Tanıtım videosu sonraki UI yenilemesinde güncellenecek.
 
 ---
 
 ## Ekran Görüntüleri
 
 ### 1. 3D Amfi Kafası & Sinyal Yönlendirme Şeması
-![MC AMP - Amfi Kafası](docs/media/01_amp_head.png)
+![MC AMP - Amfi Kafası](docs/media/v2.2.5-amp.png)
 
 ### 2. 3D Stompbox Pedalboard & Altyapı Çalar
-![MC AMP - Pedalboard](docs/media/02_pedalboard.png)
+![MC AMP - Pedalboard](docs/media/v2.2.5-pedals.png)
 
 ### 3. 3D Kabin Odası & Sürüklenebilir Mikrofon Yerleşimi
-![MC AMP - Kabin ve Mikrofon](docs/media/03_cabinet_mic.png)
+![MC AMP - Kabin Hoparlörleri](docs/media/v2.2.5-cab-speakers.png)
 
-### 4. Gerçek Zamanlı Gitar Tuner (Akort Cihazı)
-![MC AMP - Tuner](docs/media/04_tuner.png)
+### 4. Kabin Mikrofonları
+![MC AMP - Mikrofonlar](docs/media/v2.2.5-cab-microphones.png)
 
 ---
 

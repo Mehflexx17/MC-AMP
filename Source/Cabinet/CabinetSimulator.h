@@ -65,6 +65,8 @@ public:
     static int speakerCount(BuiltinCabinet cabinet) noexcept;
     int getMicSpeaker() const noexcept;
     void setMicSpeaker(int speaker) noexcept;
+    void setSpeakerDriver(int driver) noexcept { speakerDriver.store(juce::jlimit(0, 5, driver), std::memory_order_relaxed); }
+    int getSpeakerDriver() const noexcept { return speakerDriver.load(std::memory_order_relaxed); }
 
     void setMicDistance(float dist01) noexcept { micDistance.store(juce::jlimit(0.0f, 1.0f, dist01), std::memory_order_relaxed); }
     float getMicDistance() const noexcept { return micDistance.load(std::memory_order_relaxed); }
@@ -97,6 +99,7 @@ private:
     std::atomic<int> micModel { static_cast<int>(MicModel::Dynamic57) };
     std::atomic<float> micAxis { 0.25f };     // 0=center cap, 1=cone edge
     std::atomic<int> micSpeaker { 0 };
+    std::atomic<int> speakerDriver { 0 };
     std::atomic<float> micDistance { 0.15f }; // 0=close, 1=far
     std::atomic<float> roomMix { 0.15f };
 

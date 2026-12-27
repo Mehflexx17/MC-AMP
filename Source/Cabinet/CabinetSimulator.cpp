@@ -167,6 +167,7 @@ void CabinetSimulator::updateMicFiltersIfNeeded() noexcept
     const float ax = micAxis.load(std::memory_order_relaxed);
     const float dt = micDistance.load(std::memory_order_relaxed);
     const int speaker = getMicSpeaker();
+    const int driver = getSpeakerDriver();
 
     if (mm == lastMicModel && ax == lastAxis && dt == lastDist && speaker == lastMicSpeaker)
         return;
@@ -185,6 +186,8 @@ void CabinetSimulator::updateMicFiltersIfNeeded() noexcept
         case MicModel::Ribbon121:    charFreq = 1400.0f; charGain = -2.2f; break;
         case MicModel::Tube47:       charFreq = 2100.0f; charGain = 2.2f; break;
     }
+    static constexpr float driverFreq[] = { 0.98f, 1.05f, 0.91f, 1.12f, 0.88f, 1.18f };
+    charFreq *= driverFreq[juce::jlimit(0, 5, driver)];
 
     // Moving mic from center cap (0) to cone edge (1) softens harsh highs
     const float axisCutoff = 7600.0f - ax * 4200.0f - 180.0f * static_cast<float>(speaker);
@@ -262,6 +265,7 @@ juce::var CabinetSimulator::toJson() const
     obj->setProperty("micModel", static_cast<int>(getMicModel()));
     obj->setProperty("micAxis", getMicAxis());
     obj->setProperty("micSpeaker", getMicSpeaker());
+    obj->setProperty("speakerDriver", getSpeakerDriver());
     obj->setProperty("micDistance", getMicDistance());
     obj->setProperty("roomMix", getRoomMix());
     return juce::var(obj);
@@ -297,6 +301,8 @@ void CabinetSimulator::fromJson(const juce::var& v)
             selectBuiltinCabinet(static_cast<BuiltinCabinet>(juce::jlimit(0, 9, cabIdx)));
         }
         setMicSpeaker(static_cast<int>(obj->getProperty("micSpeaker")));
+        if (obj->hasProperty("speakerDriver"))
+            setSpeakerDriver(static_cast<int>(obj->getProperty("speakerDriver")));
     }
 }
 
