@@ -555,17 +555,10 @@ private:
             const int sourceSize = juce::jmax(8, juce::roundToInt(size / frame.getWidth() * ampArt.getWidth()));
             const auto crop = ampArt.getClippedImage({px - sourceSize, py - sourceSize, sourceSize * 2, sourceSize * 2});
             const float angle = (param->getValue() - 0.5f) * 4.7f;
-            g.drawImageTransformed(crop, juce::AffineTransform::translation(c.x - size, c.y - size)
-                .rotated(angle, size, size), false);
-            if (i == activeDial || c.getDistanceFrom(getMouseXYRelative().toFloat()) < 16)
-            {
-                auto tag = juce::Rectangle<float>(126, 22).withCentre({c.x, c.y - size - 16});
-                g.setColour(juce::Colour(0xff171719));
-                g.fillRoundedRectangle(tag, 4);
-                g.setColour(Theme::textPrimary);
-                g.setFont(juce::FontOptions(13.0f));
-                g.drawText(param->getName(14) + "  " + param->getCurrentValueAsText(), tag, juce::Justification::centred);
-            }
+            // Keep the crop centre locked to the original knob centre while rotating.
+            const auto transform = juce::AffineTransform::translation(-size, -size)
+                .rotated(angle).translated(c.x, c.y);
+            g.drawImageTransformed(crop, transform, false);
         }
     }
 
