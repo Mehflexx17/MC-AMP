@@ -42,20 +42,47 @@ public:
 
     void setPedalboardStyle(bool enabled) { pedalboardStyle = enabled; }
 
-    bool isChainNode = false;
+    bool isChainNode = false, studioTile = false;
+    void setPedalPower(bool on)
+    {
+        if (powered != on)
+        {
+            powered = on;
+            repaint();
+        }
+    }
+    bool powered = true;
 
     void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
     {
         auto b = getLocalBounds().toFloat().reduced(2.0f);
 
+        if (studioTile)
+        {
+            g.setColour(juce::Colour(getToggleState() ? 0xff423529 : isMouseOver ? 0xff363538 : 0xff212124));
+            g.fillRect(b);
+            auto text = b.removeFromBottom(18);
+            g.setOpacity(1.0f);
+            g.drawImage(art, b.reduced(3, 1), juce::RectanglePlacement::centred);
+            g.setColour(juce::Colour(getToggleState() ? 0xffffb35e : 0xffd7d6d3));
+            g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+            g.drawFittedText(getButtonText(), text.toNearestInt(), juce::Justification::centred, 1, 0.77f);
+            if (getToggleState())
+                g.drawRect(getLocalBounds().reduced(2), 1);
+            return;
+        }
         if (pedalboardStyle)
         {
             auto title = b.removeFromBottom(24);
             g.setColour(juce::Colours::black.withAlpha(0.34f));
             g.fillEllipse(b.withTrimmedTop(b.getHeight() * 0.64f).reduced(3, 5));
+            g.setOpacity(powered ? 1.0f : 0.36f);
             g.drawImage(art, b.reduced(0, 3), juce::RectanglePlacement::centred);
             g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
             g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+            g.setColour(juce::Colour(powered ? 0xff8deb84 : 0xff8a8986));
+            g.fillEllipse(title.getX()+5, title.getCentreY()-4, 8, 8);
+            g.setColour(getToggleState() ? Theme::accentOrange : Theme::textPrimary);
             g.drawFittedText(getButtonText(), title.toNearestInt(), juce::Justification::centred, 1);
             return;
         }

@@ -16,10 +16,10 @@ class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragA
                            public juce::DragAndDropTarget, private juce::Timer
 {
 public:
-    PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state, const std::atomic<float>& livePosition,
+    PluginEditor(juce::AudioProcessor& processor, juce::AudioProcessorValueTreeState& state, const std::atomic<float>& livePosition, const std::array<std::atomic<float>, 2>& meters,
                  std::function<void(const juce::File&)> selectNamIn, std::function<juce::String()> namStatusIn,
                  std::function<void(juce::String)> selectBranchIr, std::function<juce::String()> branchIrStatus)
-        : AudioProcessorEditor(processor), pedalEditor(state), parameters(state), liveWah(livePosition),
+        : AudioProcessorEditor(processor), pedalEditor(state), parameters(state), liveWah(livePosition), peaks(meters),
           ampArt(juce::ImageCache::getFromMemory(GearArt::amp_png, GearArt::amp_pngSize)),
           cabArt(juce::ImageCache::getFromMemory(GearArt::cabinet_png, GearArt::cabinet_pngSize)),
           wahArt(getPedalArt(EffectType::Wah)),
@@ -40,7 +40,7 @@ public:
         for (size_t i = 0; i < stageButtons.size(); ++i)
         {
             auto& button = stageButtons[i];
-            button.isChainNode = true;
+            button.studioTile = true;
             button.dragId = "stage:" + juce::String(static_cast<int>(i));
             button.setRadioGroupId(1);
             button.setClickingTogglesState(true);
@@ -92,23 +92,44 @@ public:
             auto card = std::make_unique<GearCardButton>(
                 isHead ? model.getItemText(index) : cabChoice.getItemText(index),
                 isHead ? GearCardButton::Kind::Amp : GearCardButton::Kind::Cab, index, Theme::accentOrange);
+            card->studioTile = true;
             card->dragId = "library:" + juce::String(i);
             card->onClick = [this, i] { chooseGear(i); };
             catalog.addAndMakeVisible(*card);
             cards.push_back(std::move(card));
         }
+        for (int i = 0; i < PluginPedalRack::size; ++i)
+        {
+            auto make = [i] { return std::make_unique<GearCardButton>(PluginPedalRack::name(i),
+                GearCardButton::Kind::Pedal, i, Theme::accentOrange); };
+            auto card = make();
+            card->studioTile = true;
+            card->dragId = "pedal:" + juce::String(i);
+            card->onClick = [this, i] { openPedals(); pedalEditor.addGear(i); };
+            catalog.addAndMakeVisible(*card);
+            cards.push_back(std::move(card));
+            auto& node = pedalPath[static_cast<size_t>(i)];
+            node = make();
+            node->studioTile = true;
+            node->onClick = [this, i] { openPedals(); pedalEditor.focusGear(i); };
+            addChildComponent(*node);
+        }
+        addAndMakeVisible(search);
+        search.setTextToShowWhenEmpty("Search gear", juce::Colours::grey);
+        search.onTextChange = [this] { layoutLibrary(); library.setViewPosition(0, 0); };
+        addAndMakeVisible(save);
+        addAndMakeVisible(load);
+        addAndMakeVisible(detail);
+        addAndMakeVisible(routing);
+        save.onClick = [this] { presetDialog(true); };
+        load.onClick = [this] { presetDialog(false); };
+        detail.setClickingTogglesState(true);
+        routing.setClickingTogglesState(true);
+        detail.onClick = routing.onClick = [this] { resized(); repaint(); };
         addChildComponent(pedalEditor);
         pedalsButton.setRadioGroupId(1);
         pedalsButton.setClickingTogglesState(true);
-        pedalsButton.onClick = [this]
-        {
-            library.setVisible(false);
-            refreshNavigation(3);
-            pedalEditor.setVisible(true);
-            pedalEditor.toFront(false);
-            resized();
-            repaint();
-        };
+        pedalsButton.onClick = [this] { openPedals(); };
         addAndMakeVisible(parallel);
         parallel.bindIr(std::move(selectBranchIr), std::move(branchIrStatus));
         branchAmp = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, "branchAmp", parallel.amp);
@@ -132,6 +153,11 @@ public:
             addAndMakeVisible(control.label);
             addAndMakeVisible(control.slider);
             control.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(state, ids[i], control.slider);
+        }
+        for (int i = 0; i < 2; ++i)
+        {
+            controls[i].slider.setSliderStyle(juce::Slider::LinearHorizontal);
+            controls[i].slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 48, 20);
         }
         const char* switchIds[] = { "ampBypass", "ampDynamics", "cabBypass", "wahEnabled" };
         for (size_t i = 0; i < switches.size(); ++i)
@@ -158,19 +184,36 @@ public:
         g.fillAll(juce::Colour(0xff151517));
         g.setColour(juce::Colour(0xff262628));
         g.fillRect(railBounds);
-        g.fillRoundedRectangle(controlBounds.toFloat(), 10);
+        g.fillRect(sidebar);
+        g.fillRect(footer);
+        g.fillRect(controlBounds);
         g.fillRoundedRectangle(signalBounds.toFloat(), 10);
         g.setColour(juce::Colour(0xffe5ae66));
         g.setFont(juce::FontOptions(19.0f, juce::Font::bold));
-        g.drawText("MC AMP", railBounds.withWidth(118), juce::Justification::centred);
-        g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
-        g.drawText("SIGNAL PATH", signalBounds.withTrimmedLeft(14).withWidth(110), juce::Justification::centredLeft);
-        g.setColour(juce::Colour(0xffedf4ee));
-        g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-        const auto name = pedalEditor.isVisible() ? juce::String("Pedalboard")
-                        : stage == 2 ? cabChoice.getText() : stage == 1 ? juce::String("Wah") : model.getText();
-        g.drawFittedText(name, titleBounds, juce::Justification::centredLeft, 1);
-        drawGearCable(g, orderBounds.toFloat());
+        g.setFont(juce::FontOptions(22.0f, juce::Font::bold | juce::Font::italic));
+        g.drawText("MC AMP", railBounds.withSizeKeepingCentre(130, 40), juce::Justification::centred);
+        g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
+        g.setColour(juce::Colour(0xffede9e1));
+        g.drawFittedText(presetName, titleBounds, juce::Justification::centredLeft, 1);
+        g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+        g.drawText("GEAR", sidebar.reduced(9, 4).withHeight(18), juce::Justification::centredLeft);
+        g.drawText("IN", signalBounds.withWidth(42), juce::Justification::centred);
+        g.drawText("OUT", signalBounds.withRightX(signalBounds.getRight()).withWidth(44)
+            .withX(signalBounds.getRight()-44), juce::Justification::centred);
+        drawGearCable(g, signalBounds.toFloat().reduced(40, 0));
+        if (parallel.enable.getToggleState())
+            ParallelControls::drawBranch(g, signalBounds.toFloat().reduced(60, 0).withTrimmedTop(74));
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto track = controls[i].slider.getBounds().withHeight(4).translated(0, -3);
+            g.setColour(juce::Colours::black);
+            g.fillRect(track);
+            g.setColour(juce::Colour(levels[i] >= 0.999f ? 0xffff6141 : 0xff99d171));
+            const auto db = juce::Decibels::gainToDecibels(levels[i], -60.0f);
+            g.fillRect(track.withWidth(juce::roundToInt(track.getWidth() * juce::jlimit(0.f, 1.f, 1 + db / 60))));
+        }
+        if (catalog.getHeight() == 0)
+            g.drawText("No matching gear", library.getBounds(), juce::Justification::centred);
         if (pedalEditor.isVisible())
             return;
         auto scene = stageBounds.toFloat();
@@ -187,7 +230,11 @@ public:
         if (stage == 2)
             drawCabinet(g, scene);
         else
-            g.drawImage(stage == 0 ? ampArt : wahArt, scene.reduced(10), juce::RectanglePlacement::centred);
+        {
+            juce::Graphics::ScopedSaveState clip(g);
+            g.reduceClipRegion(stageBounds);
+            g.drawImage(stage == 0 ? ampArt : wahArt, stage == 0 ? ampFrame() : scene.reduced(10), juce::RectanglePlacement::centred);
+        }
         if (stage == 0)
             drawDials(g);
         if (stage == 1)
@@ -206,47 +253,66 @@ public:
             ParallelControls::drawBranch(g, stageBounds.toFloat().withTrimmedTop(static_cast<float>(stageBounds.getHeight()) - 20.0f).reduced(18.0f, 0.0f));
     }
 
+    juce::Rectangle<float> ampFrame() const
+    {
+        auto r = stageBounds.toFloat();
+        return r.expanded(r.getWidth() * 0.08f, r.getHeight() * 0.06f);
+    }
+
     void resized() override
     {
+        if (getWidth() < 700)
+            return;
         auto area = getLocalBounds();
-        railBounds = area.removeFromTop(48);
-        auto toolbar = railBounds.reduced(12, 6);
-        toolbar.removeFromLeft(114);
-        auto nav = toolbar.removeFromRight(392);
-        for (int index : {3, 0, 2, 1})
-            navigation[static_cast<size_t>(index)].setBounds(nav.removeFromLeft(98).reduced(2, 1));
-        area = area.reduced(10, 8);
-        input.setBounds(toolbar.removeFromRight(112).reduced(0, 5));
-        titleBounds = toolbar.reduced(1, 0);
-        pedalsButton.setBounds({});
-        area.removeFromTop(8);
-        signalBounds = area.removeFromBottom(84);
-        orderBounds = signalBounds.withTrimmedLeft(122).withSizeKeepingCentre(420, 72);
-        auto slots = orderBounds;
-        for (const int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
-            stageButtons[static_cast<size_t>(index)].setBounds(slots.removeFromLeft(140).reduced(6, 0));
-        area.removeFromBottom(8);
-        pedalEditor.setBounds(area);
-        controlBounds = area.withTop(area.getBottom() - 146);
-        auto controlsRow = area.removeFromBottom(116).reduced(12, 4);
-        if (library.isVisible())
+        railBounds = area.removeFromTop(43);
+        auto toolbar = railBounds.reduced(10, 7);
+        load.setBounds(toolbar.removeFromLeft(54));
+        save.setBounds(toolbar.removeFromLeft(54));
+        titleBounds = toolbar.removeFromLeft(juce::jmin(230, getWidth()/4)).reduced(10, 0);
+        input.setBounds(toolbar.removeFromRight(116));
+        routing.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
+        detail.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
+        footer = area.removeFromBottom(43);
+        auto bottom = footer.reduced(10, 8).withTrimmedTop(4);
+        for (int i = 0; i < 2; ++i)
         {
-            library.setBounds(area.removeFromRight(176));
-            area.removeFromRight(10);
-            const int count = stage == 0 ? 12 : 10;
-            catalog.setSize(158, count * 76);
-            for (int i = 0; i < 22; ++i)
-            {
-                auto& card = *cards[static_cast<size_t>(i)];
-                card.setVisible(stage == 0 ? i < 12 : i >= 12);
-                card.setBounds(0, (i % 12) * 76, 158, 73);
-            }
+            auto cell = i == 0 ? bottom.removeFromLeft(225) : bottom.removeFromRight(225);
+            controls[i].label.setBounds(cell.removeFromLeft(53));
+            controls[i].slider.setBounds(cell);
         }
-        auto switchesRow = area.removeFromBottom(30);
-        if (stage == 0)
+        sidebar = area.removeFromRight(juce::jlimit(198, 248, getWidth()/5));
+        auto side = sidebar.reduced(6, 4).withTrimmedTop(22);
+        search.setBounds(side.removeFromTop(29));
+        auto nav = side.removeFromTop(38);
+        int w = nav.getWidth()/4;
+        for (int index : {3, 0, 2, 1})
+            navigation[static_cast<size_t>(index)].setBounds(nav.removeFromLeft(w).reduced(1, 3));
+        library.setBounds(side);
+        layoutLibrary();
+        pedalsButton.setBounds({});
+        signalBounds = area.removeFromBottom(juce::jlimit(104, 163, getHeight()/5));
+        layoutRoute();
+        pedalEditor.setBounds(area);
+        const bool board = pedalEditor.isVisible();
+        const bool more = !board && detail.getToggleState();
+        const bool showB = !board && stage == 0 && routing.getToggleState();
+        detail.setVisible(!board);
+        routing.setVisible(!board && stage == 0);
+        parallel.setVisible(showB);
+        namControls.setVisible(showB);
+        controlBounds = area.withTop(area.getBottom() - (more ? 142 : 34));
+        auto controlsRow = area.removeFromBottom(more ? 108 : 0).reduced(12, 4);
+        auto switchesRow = area.removeFromBottom(34).reduced(6, 2);
+        if (showB)
         {
             parallel.setBounds(area.removeFromBottom(30).removeFromLeft(440));
             namControls.setBounds(area.removeFromBottom(29));
+        }
+        for (size_t i = 2; i < controls.size(); ++i)
+        {
+            const bool visible = more && (stage == 0 ? i < 8 : stage == 1 ? i == 8 : i >= 9);
+            controls[i].label.setVisible(visible);
+            controls[i].slider.setVisible(visible);
         }
         mixPanel.setVisible(stage == 2 && mixButton.getToggleState() && !pedalEditor.isVisible());
         if (mixPanel.isVisible())
@@ -280,12 +346,12 @@ public:
         for (auto& button : switches)
             if (button.isVisible())
                 button.setBounds(switchesRow.removeFromRight(115));
-        const int count = stage == 0 ? 8 : stage == 1 ? 3 : 7;
+        const int count = stage == 0 ? 6 : stage == 1 ? 1 : 5;
         const int width = juce::jmin(120, controlsRow.getWidth() / count);
         controlsRow = controlsRow.withSizeKeepingCentre(width * count, controlsRow.getHeight());
         for (auto& control : controls)
         {
-            if (!control.slider.isVisible())
+            if (&control == &controls[0] || &control == &controls[1] || !control.slider.isVisible())
                 continue;
             auto cell = controlsRow.removeFromLeft(width).reduced(2, 0);
             control.label.setBounds(cell.removeFromTop(22));
@@ -309,14 +375,21 @@ public:
             return;
         if (details.sourceComponent->getParentComponent() == &catalog)
         {
-            if (orderBounds.contains(details.localPosition) || stageBounds.contains(details.localPosition))
+            if (details.description.toString().startsWith("pedal:"))
+            {
+                const int type = details.description.toString().fromLastOccurrenceOf(":", false, false).getIntValue();
+                openPedals();
+                pedalEditor.addGear(type);
+                return;
+            }
+            if (signalBounds.contains(details.localPosition) || stageBounds.contains(details.localPosition))
                 chooseGear(details.description.toString().fromFirstOccurrenceOf(":", false, false).getIntValue());
             return;
         }
         if (!orderBounds.contains(details.localPosition))
             return;
         const int source = details.description.toString().fromFirstOccurrenceOf(":", false, false).getIntValue();
-        const auto destination = static_cast<size_t>((details.localPosition.x - orderBounds.getX()) / 140);
+        const auto destination = static_cast<size_t>((details.localPosition.x - orderBounds.getX()) / routeWidth);
         auto order = pluginStageOrders[static_cast<size_t>(displayOrder)];
         const auto from = std::find(order.begin(), order.end(), source);
         const auto to = order.begin() + static_cast<ptrdiff_t>(destination);
@@ -352,6 +425,7 @@ private:
         channels[1].title.setText("C414", juce::dontSendNotification);
         if (stage == 2 && !pedalEditor.isVisible())
             resized();
+        layoutLibrary();
         stageButtons[0].setArt(ampArt);
         stageButtons[2].setArt(cabArt);
         repaint();
@@ -371,12 +445,15 @@ private:
     {
         g.drawImage(cabArt, scene, juce::RectanglePlacement::centred);
         radius = juce::jmin(scene.getWidth(), scene.getHeight()) * (driverCount() == 1 ? 0.265f : 0.18f);
+        juce::Graphics::ScopedSaveState micClip(g);
+        g.reduceClipRegion(stageBounds);
         const int mics = driverCount() > 1 ? 2 : 1;
         for (int i = 0; i < mics; ++i)
         {
             const float x = parameters.getRawParameterValue(i == 0 ? "axis" : "secondAxis")->load();
             const float y = parameters.getRawParameterValue(i == 0 ? "distance" : "secondDistance")->load();
-            const auto point = driver(i) + juce::Point<float>(x, y) * radius;
+            const auto point = juce::Point<float>(driver(i).x + x * radius,
+                scene.getY() + scene.getHeight() * (0.12f + 0.76f*y));
             micPoints[i] = point;
             const float h = scene.getHeight() * 0.38f;
             g.setColour(juce::Colours::black);
@@ -397,7 +474,7 @@ private:
         {
             g.setFont(juce::FontOptions(13.0f));
             g.setColour(Theme::textPrimary);
-            g.drawText("Dynamic  +  Condenser", juce::Rectangle<int>(stageBounds.getX() + 175, stageBounds.getBottom() + 1, 166, 26), juce::Justification::centred);
+            g.drawText("Dynamic  +  Condenser", juce::Rectangle<int>(stageBounds.getX() + 4, stageBounds.getY() + 2, 166, 22), juce::Justification::centred);
         }
     }
 
@@ -406,7 +483,7 @@ private:
     {
         constexpr float widths[] = {5.3f, 5.8f, 5, 4.75f, 5.1f, 5.6f};
         const auto r = juce::RectanglePlacement(juce::RectanglePlacement::centred)
-            .appliedTo(ampArt.getBounds().toFloat(), stageBounds.toFloat().reduced(10));
+            .appliedTo(ampArt.getBounds().toFloat(), ampFrame());
         const int modelId = juce::jmax(0, headIndex);
         const float x = (index / float(5 + modelId % 4) - 0.5f) * (widths[modelId % 6] - 1.7f);
         const float z = modelId == 1 || modelId == 4 || modelId == 6 || modelId == 10 ? 0.39f : -0.39f;
@@ -433,6 +510,14 @@ private:
             g.fillEllipse(c.x-size, c.y-size, 2*size, 2*size);
             g.setColour(juce::Colour(headIndex % 2 ? 0xff171719 : 0xffffdfab));
             g.drawLine({c + dir * (size * 0.25f), c + dir * size}, 2);
+            auto label = juce::Rectangle<float>(juce::jmin(70.f, dialCentre(1).getDistanceFrom(dialCentre(0))-1), 15)
+                .withCentre({c.x, c.y + size + 10});
+            g.setColour(juce::Colour(0xde151515));
+            g.fillRoundedRectangle(label, 2);
+            g.setColour(juce::Colour(0xfff1e3c8));
+            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+            const char* names[] = {"Gain","Bass","Mid","Treble","Presence","Master","Input","Output","Mix B"};
+            g.drawFittedText(names[i], label.toNearestInt(), juce::Justification::centred, 1);
             if (i == activeDial || c.getDistanceFrom(getMouseXYRelative().toFloat()) < 16)
             {
                 auto tag = juce::Rectangle<float>(126, 22).withCentre({c.x, c.y - size - 16});
@@ -490,10 +575,10 @@ private:
         }
         if (stage != 2 || !stageBounds.contains(event.getPosition()) || radius <= 0)
             return;
-        float nearest = juce::jmax(26.0f, radius);
+        float nearest = float(stageBounds.getHeight()+stageBounds.getWidth());
         for (int i = 0; i < (driverCount() > 1 ? 2 : 1); ++i)
         {
-            const auto d = micPoints[i].getDistanceFrom(event.position);
+            const auto d = std::abs(micPoints[i].x - event.position.x);
             if (d < nearest)
             {
                 nearest = d;
@@ -530,7 +615,7 @@ private:
             return;
         auto delta = (event.position - anchor) / radius;
         parameters.getParameter(draggingMic ? "secondAxis" : "axis")->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, delta.x));
-        parameters.getParameter(draggingMic ? "secondDistance" : "distance")->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, delta.y));
+        parameters.getParameter(draggingMic ? "secondDistance" : "distance")->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, ((event.position.y-stageBounds.getY())/stageBounds.getHeight()-0.12f)/0.76f));
         repaint(stageBounds);
     }
 
@@ -559,9 +644,14 @@ private:
             shownWah = liveWah.load(std::memory_order_relaxed);
             repaint(stageBounds);
         }
+        for (size_t i = 0; i < levels.size(); ++i)
+            levels[i] = juce::jmax(levels[i] * 0.80f, peaks[i].load(std::memory_order_relaxed));
+        repaint(footer);
         if (++slowTick < 3)
             return;
         slowTick = 0;
+        layoutRoute();
+        if (browse == 3) layoutLibrary();
         updateArt();
         if (stage == 0 && !pedalEditor.isVisible())
             repaint(stageBounds);
@@ -602,6 +692,118 @@ private:
             modelAttachment = std::move(attachment);
     }
 
+    int routeWidth = 100;
+
+    void layoutRoute()
+    {
+        if (signalBounds.isEmpty())
+            return;
+        std::array<int, PluginPedalRack::size> list {};
+        int n = 0;
+        auto read = [this](int i, const char* key)
+        {
+            return int(parameters.getRawParameterValue(PluginPedalRack::id(i, key))->load());
+        };
+        for (int i = 0; i < PluginPedalRack::size; ++i)
+        {
+            bool present = read(i, "present") != 0;
+            auto& node = *pedalPath[static_cast<size_t>(i)];
+            node.setVisible(present);
+            node.setAlpha(read(i, "bypass") ? 0.4f : 1.0f);
+            if (present)
+                list[n++] = i;
+        }
+        std::array<int, PluginPedalRack::size> ranks {};
+        for (int i = 0; i < n; ++i)
+            ranks[list[i]] = read(list[i], "zone") * 20 + read(list[i], "rank");
+        std::stable_sort(list.begin(), list.begin()+n, [&](int a, int b) { return ranks[a] < ranks[b]; });
+        auto track = signalBounds.reduced(46, 0);
+        routeWidth = juce::jmin(114, track.getWidth() / (n+3));
+        auto slots = track.withSizeKeepingCentre(routeWidth*(n+3), 66);
+        auto put = [&](int i) { pedalPath[static_cast<size_t>(i)]->setBounds(slots.removeFromLeft(routeWidth).reduced(1,0)); };
+        int i = 0;
+        while (i < n && ranks[list[i]] < 20)
+            put(list[i++]);
+        orderBounds = slots.withWidth(routeWidth*3);
+        for (int index : pluginStageOrders[static_cast<size_t>(displayOrder)])
+        {
+            if (index == 1)
+            {
+                stageButtons[1].setBounds({});
+                continue;
+            }
+            stageButtons[static_cast<size_t>(index)].setBounds(slots.removeFromLeft(routeWidth).reduced(1,0));
+        }
+        while (i < n)
+            put(list[i++]);
+    }
+
+    void openPedals()
+    {
+        browse = 3;
+        search.clear();
+        refreshNavigation(3);
+        pedalEditor.setVisible(true);
+        pedalEditor.toFront(false);
+        library.setViewPosition(0,0);
+        resized();
+        repaint();
+    }
+
+    void layoutLibrary()
+    {
+        const int width = juce::jmax(100, library.getWidth() - 14);
+        int n = 0;
+        for (int i = 0; i < int(cards.size()); ++i)
+        {
+            auto& card = *cards[static_cast<size_t>(i)];
+            const bool matches = (i < 12 ? 0 : i < 22 ? 2 : 3) == browse
+                && card.getButtonText().containsIgnoreCase(search.getText().trim());
+            card.setVisible(matches);
+            if (!matches)
+                continue;
+            card.setToggleState(i < 12 ? i == headIndex : i < 22 ? i-12 == boxIndex
+                : parameters.getRawParameterValue(PluginPedalRack::id(i-22, "present"))->load() > 0.5f,
+                juce::dontSendNotification);
+            card.setBounds((n%2)*(width/2), (n/2)*83, width/2, 83);
+            ++n;
+        }
+        catalog.setSize(width, ((n+1)/2)*83);
+        repaint(sidebar);
+    }
+
+    void presetDialog(bool writing)
+    {
+        using Flags = juce::FileBrowserComponent;
+        preset = std::make_unique<juce::FileChooser>(writing ? "Save Studio preset" : "Open Studio preset",
+            juce::File::getSpecialLocation(juce::File::userDocumentsDirectory), "*.mcstudio");
+        preset->launchAsync((writing ? Flags::saveMode | Flags::warnAboutOverwriting : Flags::openMode)
+            | Flags::canSelectFiles, [safe = SafePointer<PluginEditor>(this), writing](const juce::FileChooser& chooser)
+        {
+            auto file = chooser.getResult();
+            if (!safe || file == juce::File{})
+                return;
+            juce::MemoryBlock bytes;
+            bool ok = false;
+            if (writing)
+            {
+                if (file.getFileExtension().isEmpty())
+                    file = file.withFileExtension("mcstudio");
+                safe->getAudioProcessor()->getStateInformation(bytes);
+                ok = file.replaceWithData(bytes.getData(), bytes.getSize());
+            }
+            else if (file.getSize() < 16777216 && file.loadFileAsData(bytes))
+            {
+                const auto xml = juce::AudioProcessor::getXmlFromBinary(bytes.getData(), int(bytes.getSize()));
+                ok = xml && xml->hasTagName("MCAMP");
+                if (ok)
+                    safe->getAudioProcessor()->setStateInformation(bytes.getData(), int(bytes.getSize()));
+            }
+            safe->presetName = ok ? file.getFileNameWithoutExtension() : juce::String("Preset error");
+            safe->repaint();
+        });
+    }
+
     void chooseGear(int index)
     {
         auto& choice = index < 12 ? model : cabChoice;
@@ -615,7 +817,9 @@ private:
         pedalEditor.setVisible(false);
         stage = next;
         refreshNavigation(next);
-        library.setVisible(stage != 1);
+        library.setVisible(true);
+        browse = stage == 1 ? 3 : int(stage);
+        search.clear();
         library.setViewPosition(0, 0);
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
         model.setVisible(stage == 0);
@@ -661,8 +865,8 @@ private:
     }
 
     StudioLook studioLook;
-    std::array<juce::TextButton, 4> navigation {juce::TextButton{"Amplifier"}, juce::TextButton{"Wah"},
-                                               juce::TextButton{"Cabinet"}, juce::TextButton{"Pedalboard"}};
+    std::array<juce::TextButton, 4> navigation {juce::TextButton{"Amp"}, juce::TextButton{"Wah"},
+                                               juce::TextButton{"Cab"}, juce::TextButton{"FX"}};
     juce::Rectangle<int> railBounds, controlBounds, signalBounds, titleBounds;
 
     struct Channel
@@ -701,6 +905,16 @@ private:
     std::array<Control, 14> controls;
     juce::AudioProcessorValueTreeState& parameters;
     const std::atomic<float>& liveWah;
+    const std::array<std::atomic<float>, 2>& peaks;
+    std::array<float, 2> levels {};
+    juce::Rectangle<int> footer, sidebar;
+    juce::TextEditor search;
+    juce::TextButton save {"Save"}, load {"Open"}, detail {"Controls"}, routing {"B / NAM"};
+    juce::String presetName {"Default"};
+    std::unique_ptr<juce::FileChooser> preset;
+    juce::TooltipWindow tips {this, 450};
+    std::array<std::unique_ptr<GearCardButton>, PluginPedalRack::size> pedalPath;
+    int browse = 0;
     juce::ComboBox input, model, cabChoice, micChoice;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cabAttachment, micAttachment;
     juce::Image roomArt = studioImage("room", 0), micArt;

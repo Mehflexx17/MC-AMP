@@ -71,9 +71,28 @@ public:
         switchZone(order[initial].empty() ? 0 : initial);
     }
 
+    void addGear(int type)
+    {
+        if (!juce::isPositiveAndBelow(type, PluginPedalRack::size))
+            return;
+        refresh();
+        const auto& list = order[currentZone];
+        if (std::find(list.begin(), list.end(), type) == list.end())
+            place(type, currentZone, static_cast<int>(list.size()));
+        else
+            reveal(type, currentZone);
+    }
+
+    void focusGear(int type)
+    {
+        refresh();
+        if (read(type, "present") >= 0.5f)
+            reveal(type, static_cast<size_t>(read(type, "zone")));
+    }
+
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(Theme::bgBase);
+        g.fillAll(juce::Colour(0xff222224));
         const auto board = rows[currentZone].toFloat();
         if (!board.isEmpty())
         {
@@ -83,12 +102,23 @@ public:
             g.fillRoundedRectangle(board, 9);
             g.setColour(juce::Colour(0xff715343));
             g.drawRoundedRectangle(board.reduced(1), 9, 1);
+            juce::Random grain(420);
+            for (int x = 0; x < int(board.getWidth()); ++x)
+            {
+                g.setColour(juce::Colours::black.withAlpha(grain.nextFloat() * 0.17f));
+                g.drawVerticalLine(int(board.getX()) + x, board.getY(), board.getBottom());
+                if (x % 83 == 0)
+                {
+                    g.setColour(juce::Colours::black.withAlpha(0.65f));
+                    g.drawVerticalLine(int(board.getX()) + x, board.getY(), board.getBottom());
+                }
+            }
             drawGearCable(g, board.reduced(20, 0));
         }
         if (order[currentZone].empty())
         {
             g.setColour(Theme::textPrimary);
-            g.drawText("Drag a pedal here or choose Add", board.translated(0, -22),
+            g.drawText("Drag a pedal from the gear browser", board.translated(0, -22),
                        juce::Justification::centred);
         }
         if (selected < 0)
@@ -118,9 +148,9 @@ public:
         auto head = area.removeFromTop(42);
         for (auto& tab : tabs)
             tab.setBounds(head.removeFromLeft(72).reduced(1, 4));
-        browser.setBounds(head.removeFromLeft(158).reduced(2, 4));
-        browserCard->setBounds(head.removeFromLeft(85));
-        add.setBounds(head.removeFromLeft(71).reduced(3, 0));
+        browser.setVisible(false);
+        browserCard->setVisible(false);
+        add.setVisible(false);
         remove.setBounds(head.removeFromRight(72));
         bypass.setBounds(head.removeFromRight(82));
         area.removeFromTop(6);
@@ -133,8 +163,8 @@ public:
         next.setBounds(navigation.removeFromRight(42).reduced(2));
         rows[zone] = board;
         auto content = board.reduced(12, 8);
-        perPage = juce::jmax(1, content.getWidth() / 246);
-        const int cardWidth = juce::jmin(content.getHeight() + 24, content.getWidth() / perPage);
+        perPage = juce::jmax(1, content.getWidth() / 202);
+        const int cardWidth = juce::jmin(content.getHeight() + 24, content.getWidth() / juce::jlimit(1, perPage, int(order[zone].size())));
         const int count = static_cast<int>(order[zone].size());
         page = juce::jlimit(0, juce::jmax(0, (count - 1) / perPage), page);
         previous.setEnabled(page > 0);
@@ -165,13 +195,20 @@ public:
                 const int size = juce::jlimit(18, 44, int(image.getWidth() / (controls[id].size() >= 5 ? 10 : 8)));
                 const int r = treadle ? size : size / 2;
                 controls[id][k]->slider.setBounds(x-r, y-r, 2*r, 2*r);
+                auto& label = controls[id][k]->label;
+                int labelWidth = juce::jlimit(28, 76, int(image.getWidth() / (controls[id].size() >= 5 ? 5 : 4)));
+                int top = y-r-14;
+                if ((controls[id].size() == 7 && k >= 4) || (controls[id].size() == 5 && k >= 3 && type != 5)
+                    || (controls[id].size() == 4 && k >= 2 && type != 11 && type != 14))
+                    top = y+r+1;
+                label.setBounds(x-labelWidth/2, juce::jmax(0, top), labelWidth, 14);
             }
         }
     }
 
     bool isInterestedInDragSource(const SourceDetails& details) override
     {
-        return details.sourceComponent.get() == browserCard.get()
+        return details.description.toString().startsWith("pedal:") || details.sourceComponent.get() == browserCard.get()
             || std::any_of(nodes.begin(), nodes.end(), [&](const auto& node)
         {
             return node.get() == details.sourceComponent.get();
@@ -182,7 +219,7 @@ public:
     {
         if (!isInterestedInDragSource(details))
             return;
-        const int type = details.description.toString().getIntValue();
+        const int type = details.description.toString().fromLastOccurrenceOf(":", false, false).getIntValue();
         if (!juce::isPositiveAndBelow(type, PluginPedalRack::size))
             return;
         for (size_t zone = 0; zone < rows.size(); ++zone)
@@ -310,6 +347,7 @@ private:
         for (int type = 0; type < PluginPedalRack::size; ++type)
         {
 
+            nodes[static_cast<size_t>(type)]->setPedalPower(read(type, "bypass") < 0.5f);
             nodes[static_cast<size_t>(type)]->setToggleState(type == selected, juce::dontSendNotification);
         }
         if (next != order)
@@ -349,6 +387,14 @@ private:
             {
                 const auto& parameter = effect->getParameter(i);
                 auto knob = std::make_unique<Knob>();
+                knob->label.setText(parameter.label, juce::dontSendNotification);
+                knob->label.setJustificationType(juce::Justification::centred);
+                knob->label.setBorderSize(juce::BorderSize<int>(0));
+                knob->label.setColour(juce::Label::backgroundColourId, juce::Colour(0xe9121214));
+                knob->label.setColour(juce::Label::textColourId, juce::Colour(0xffffedce));
+                knob->label.setFont(juce::FontOptions(11.f, juce::Font::bold));
+                knob->label.setInterceptsMouseClicks(false, false);
+                nodes[static_cast<size_t>(type)]->addAndMakeVisible(knob->label);
                 knob->slider.setName(parameter.label);
                 knob->slider.setTooltip(parameter.label);
                 knob->slider.setPopupDisplayEnabled(true, true, this);
@@ -394,6 +440,7 @@ private:
     struct Knob
     {
         ~Knob() { slider.setLookAndFeel(nullptr); }
+        juce::Label label;
         juce::Slider slider;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };

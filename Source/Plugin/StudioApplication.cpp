@@ -37,7 +37,10 @@ public:
     void systemRequestedQuit() override
     {
         if (window != nullptr)
+        {
+            window->getPluginHolder()->saveAudioDeviceState();
             window->getPluginHolder()->savePluginState();
+        }
         juce::JUCEApplication::systemRequestedQuit();
     }
 
