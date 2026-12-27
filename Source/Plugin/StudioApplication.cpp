@@ -32,6 +32,12 @@ public:
 
         window = std::make_unique<juce::StandaloneFilterWindow>(
             getApplicationName(), juce::Colour(0xff101113), std::move(holder));
+        if (auto* settings = properties.getUserSettings())
+        {
+            const auto winState = settings->getValue("windowState");
+            if (winState.isNotEmpty())
+                window->restoreWindowStateFromString(winState);
+        }
         openStudioDeviceSettings = [this]
         {
             if (window != nullptr)
@@ -41,7 +47,7 @@ public:
             }
         };
         window->setVisible(true);
-        startTimer(5000);
+        startTimer(3000);
     }
 
     void systemRequestedQuit() override
@@ -69,8 +75,11 @@ private:
         {
             window->getPluginHolder()->saveAudioDeviceState();
             window->getPluginHolder()->savePluginState();
+            if (auto* settings = properties.getUserSettings())
+                settings->setValue("windowState", window->getWindowStateAsString());
         }
-        properties.saveIfNeeded();
+        if (auto* settings = properties.getUserSettings())
+            settings->save();
     }
 
     juce::ApplicationProperties properties;

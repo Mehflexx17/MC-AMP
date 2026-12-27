@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal
 set "INSTALL_DIR=%LOCALAPPDATA%\MC AMP FX"
 echo ============================================
-echo   MC AMP FX v2.1.0 - Windows x64 Kurulum
+echo   MC AMP FX v2.2.0 - Windows x64 Kurulum
 echo ============================================
 echo.
 if not exist "%~dp0MC AMP FX.exe" (

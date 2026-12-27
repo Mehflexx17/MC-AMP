@@ -190,8 +190,10 @@ void UpdateChecker::checkAndAutoUpdateInBackground(std::function<void(const juce
         ps << "$ErrorActionPreference = 'Stop'\n";
         ps << "Invoke-WebRequest -Uri '" << res.assetZipUrl << "' -OutFile '" << zipFile.getFullPathName() << "' -UseBasicParsing\n";
         ps << "Expand-Archive -Path '" << zipFile.getFullPathName() << "' -DestinationPath '" << extractDir.getFullPathName() << "' -Force\n";
-        ps << "$newExe = Get-ChildItem -Path '" << extractDir.getFullPathName() << "' -Filter 'MC AMP.exe' -Recurse | Select-Object -First 1\n";
+        ps << "$newExe = Get-ChildItem -Path '" << extractDir.getFullPathName() << "' -Filter 'MC AMP FX.exe' -Recurse | Select-Object -First 1\n";
+        ps << "if ($null -eq $newExe) { $newExe = Get-ChildItem -Path '" << extractDir.getFullPathName() << "' -Filter 'MC AMP.exe' -Recurse | Select-Object -First 1 }\n";
         ps << "if ($null -eq $newExe) { exit 1 }\n";
+        ps << "Start-Sleep -Milliseconds 1200\n";
         ps << "Stop-Process -Id " << static_cast<int>(pid) << " -Force -ErrorAction SilentlyContinue\n";
         ps << "Start-Sleep -Milliseconds 600\n";
         ps << "Copy-Item -Path $newExe.FullName -Destination '" << currentExe.getFullPathName() << "' -Force\n";
@@ -218,6 +220,108 @@ void UpdateChecker::checkAndAutoUpdateInBackground(std::function<void(const juce
     }).detach();
 #else
     juce::ignoreUnused(onStatus);
+#endif
+}
+
+void UpdateChecker::checkAndUpdateNow(std::function<void(const juce::String& status, bool restarting)> onStatus)
+{
+#if JUCE_WINDOWS
+    static std::atomic<bool> busy { false };
+    if (busy.exchange(true))
+    {
+        if (onStatus)
+            onStatus(juce::String::fromUTF8("Güncelleme zaten kontrol ediliyor..."), false);
+        return;
+    }
+
+    if (onStatus)
+        onStatus(juce::String::fromUTF8("Güncelleme denetleniyor..."), false);
+
+    std::thread([cb = std::move(onStatus)]()
+    {
+        auto finish = [&](const juce::String& msg, bool restarting)
+        {
+            busy.store(false);
+            if (cb)
+                juce::MessageManager::callAsync([cb, msg, restarting] { cb(msg, restarting); });
+        };
+
+        auto res = queryLatestReleaseSync();
+        if (!res.success)
+        {
+            finish(juce::String::fromUTF8("Güncelleme kontrolü başarısız: ") + res.errorMessage, false);
+            return;
+        }
+        if (!res.updateAvailable)
+        {
+            finish(juce::String::fromUTF8("En güncel sürüm kullanılıyor (v") + juce::String(MC_AMP_VERSION_STR) + ")", false);
+            return;
+        }
+        if (res.assetZipUrl.isEmpty())
+        {
+            finish(juce::String::fromUTF8("Yeni sürüm bulundu (") + res.latestVersion
+                   + juce::String::fromUTF8(") - GitHub Releases üzerinden indirebilirsiniz."), false);
+            return;
+        }
+
+        if (cb)
+        {
+            const auto ver = res.latestVersion;
+            juce::MessageManager::callAsync([cb, ver]
+            {
+                cb(juce::String::fromUTF8("Yeni sürüm indiriliyor (") + ver + ")...", false);
+            });
+        }
+
+        const auto currentExe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+        auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("MC_AMP_AutoUpdate");
+        tempDir.deleteRecursively();
+        tempDir.createDirectory();
+
+        auto zipFile = tempDir.getChildFile("update.zip");
+        auto extractDir = tempDir.getChildFile("extracted");
+        auto scriptFile = tempDir.getChildFile("apply_update.ps1");
+
+        const DWORD pid = GetCurrentProcessId();
+        juce::String ps;
+        ps << "$ErrorActionPreference = 'Stop'\n";
+        ps << "Invoke-WebRequest -Uri '" << res.assetZipUrl << "' -OutFile '" << zipFile.getFullPathName() << "' -UseBasicParsing\n";
+        ps << "Expand-Archive -Path '" << zipFile.getFullPathName() << "' -DestinationPath '" << extractDir.getFullPathName() << "' -Force\n";
+        ps << "$newExe = Get-ChildItem -Path '" << extractDir.getFullPathName() << "' -Filter 'MC AMP FX.exe' -Recurse | Select-Object -First 1\n";
+        ps << "if ($null -eq $newExe) { $newExe = Get-ChildItem -Path '" << extractDir.getFullPathName() << "' -Filter 'MC AMP.exe' -Recurse | Select-Object -First 1 }\n";
+        ps << "if ($null -eq $newExe) { exit 1 }\n";
+        ps << "Start-Sleep -Milliseconds 1400\n";
+        ps << "Stop-Process -Id " << static_cast<int>(pid) << " -Force -ErrorAction SilentlyContinue\n";
+        ps << "Start-Sleep -Milliseconds 600\n";
+        ps << "Copy-Item -Path $newExe.FullName -Destination '" << currentExe.getFullPathName() << "' -Force\n";
+        ps << "Start-Process -FilePath '" << currentExe.getFullPathName() << "'\n";
+        ps << "Remove-Item -Path '" << tempDir.getFullPathName() << "' -Recurse -Force -ErrorAction SilentlyContinue\n";
+        scriptFile.replaceWithText(ps);
+
+        STARTUPINFOW si {};
+        si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESHOWWINDOW;
+        si.wShowWindow = SW_HIDE;
+        PROCESS_INFORMATION pi {};
+
+        juce::String cmd = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \""
+                         + scriptFile.getFullPathName() + "\"";
+        std::wstring wCmd = cmd.toWideCharPointer();
+        if (CreateProcessW(nullptr, wCmd.data(), nullptr, nullptr, FALSE,
+                           CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
+        {
+            CloseHandle(pi.hProcess);
+            CloseHandle(pi.hThread);
+            finish(juce::String::fromUTF8("Uygulama güncellendi, yeniden açılıyor..."), true);
+        }
+        else
+        {
+            finish(juce::String::fromUTF8("Güncelleme betiği başlatılamadı."), false);
+        }
+    }).detach();
+#else
+    if (onStatus)
+        onStatus("Unsupported OS", false);
 #endif
 }
 

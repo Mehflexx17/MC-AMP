@@ -7,6 +7,7 @@
 #include "PluginPedalEditor.h"
 #include "StageOrder.h"
 #include "StudioDeviceSettings.h"
+#include "Settings/UpdateChecker.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <array>
@@ -27,6 +28,7 @@ public:
           orderParameter(*state.getParameter("stageOrder"))
     {
         setLookAndFeel(&studioLook);
+        juce::LookAndFeel::setDefaultLookAndFeel(&studioLook);
         for (size_t i = 0; i < navigation.size(); ++i)
         {
             navigation[i].onClick = [this, i]
@@ -168,20 +170,42 @@ public:
         addAndMakeVisible(save);
         addAndMakeVisible(load);
         addAndMakeVisible(settingsButton);
+        addAndMakeVisible(updateButton);
         addAndMakeVisible(detail);
         addAndMakeVisible(routing);
         save.onClick = [this] { presetDialog(true); };
         load.onClick = [this] { presetDialog(false); };
+        updateButton.onClick = [this]
+        {
+            updateButton.setEnabled(false);
+            UpdateChecker::checkAndUpdateNow([safe = juce::Component::SafePointer<PluginEditor>(this)](const juce::String& status, bool restarting)
+            {
+                if (!safe)
+                    return;
+                safe->updateButton.setEnabled(!restarting);
+                safe->presetName = status;
+                safe->repaint(safe->railBounds);
+                if (restarting)
+                {
+                    juce::AlertWindow::showMessageBoxAsync(
+                        juce::AlertWindow::InfoIcon,
+                        "MC AMP FX",
+                        status);
+                }
+            });
+        };
         settingsButton.onClick = [this]
         {
             juce::PopupMenu menu;
             menu.addItem(1, "Reset interface layout");
             if (openStudioDeviceSettings) menu.addItem(2, "Audio device settings");
+            menu.addItem(3, juce::String::fromUTF8("Güncelleme denetle (v") + juce::String(MC_AMP_VERSION_STR) + ")");
             menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&settingsButton),
                 [safe = juce::Component::SafePointer<PluginEditor>(this)](int choice)
                 {
                     if (!safe) return;
                     if (choice == 2 && openStudioDeviceSettings) openStudioDeviceSettings();
+                    if (choice == 3) safe->updateButton.triggerClick();
                     if (choice == 1)
                     {
                         safe->detail.setToggleState(false, juce::dontSendNotification);
@@ -254,7 +278,7 @@ public:
         showStage(static_cast<size_t>(juce::jlimit(0, 2, static_cast<int>(state.state.getProperty("uiStage", 0)))));
     }
 
-    ~PluginEditor() override { finishGestures(); setLookAndFeel(nullptr); }
+    ~PluginEditor() override { finishGestures(); juce::LookAndFeel::setDefaultLookAndFeel(nullptr); setLookAndFeel(nullptr); }
 
     void paint(juce::Graphics& g) override
     {
@@ -352,8 +376,9 @@ public:
         auto toolbar = railBounds.reduced(10, 7);
         load.setBounds(toolbar.removeFromLeft(54));
         save.setBounds(toolbar.removeFromLeft(54));
-        settingsButton.setBounds(toolbar.removeFromLeft(86).reduced(2, 0));
-        titleBounds = toolbar.removeFromLeft(juce::jmin(230, getWidth()/4)).reduced(10, 0);
+        settingsButton.setBounds(toolbar.removeFromLeft(78).reduced(2, 0));
+        updateButton.setBounds(toolbar.removeFromLeft(78).reduced(2, 0));
+        titleBounds = toolbar.removeFromLeft(juce::jmin(250, getWidth()/4)).reduced(10, 0);
         input.setBounds(toolbar.removeFromRight(116));
         routing.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
         detail.setBounds(toolbar.removeFromRight(85).reduced(3, 0));
@@ -1111,6 +1136,11 @@ private:
             setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff1b1c20));
             setColour(juce::PopupMenu::highlightedBackgroundColourId, juce::Colour(0xffe5ae66));
             setColour(juce::PopupMenu::highlightedTextColourId, juce::Colour(0xff141517));
+            setColour(juce::AlertWindow::backgroundColourId, juce::Colour(0xff181a1f));
+            setColour(juce::AlertWindow::textColourId, juce::Colour(0xffedf4ee));
+            setColour(juce::AlertWindow::outlineColourId, juce::Colour(0xffe5ae66));
+            setColour(juce::ListBox::backgroundColourId, juce::Colour(0xff15171b));
+            setColour(juce::ListBox::textColourId, juce::Colour(0xffdfe3eb));
             setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffebb66c));
             setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff42454e));
             setColour(juce::Slider::thumbColourId, juce::Colour(0xffe5efe8));
@@ -1351,7 +1381,7 @@ private:
     std::array<float, 2> levels {};
     juce::Rectangle<int> footer, sidebar;
     juce::TextEditor search;
-    juce::TextButton save {"Save"}, load {"Open"}, settingsButton {"Settings"}, detail {"Controls"}, routing {"B / NAM"};
+    juce::TextButton save {"Save"}, load {"Open"}, settingsButton {"Settings"}, updateButton {"Update"}, detail {"Controls"}, routing {"B / NAM"};
     juce::String presetName {"Default"};
     std::unique_ptr<juce::FileChooser> preset;
     juce::TooltipWindow tips {this, 450};
