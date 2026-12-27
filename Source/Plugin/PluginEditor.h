@@ -37,6 +37,7 @@ public:
             };
             addAndMakeVisible(navigation[i]);
         }
+        navigation[1].setVisible(false);
         for (size_t i = 0; i < stageButtons.size(); ++i)
         {
             auto& button = stageButtons[i];
@@ -47,8 +48,25 @@ public:
             button.onClick = [this, i] { showStage(i); };
             addAndMakeVisible(button);
         }
+        stageButtons[1].setVisible(false);
         bindChoice(cabChoice, state, "cabModel");
         bindChoice(micChoice, state, "microphone");
+        speakerChoice.addItemList({ "Speaker 1", "Speaker 2", "Speaker 3", "Speaker 4" }, 1);
+        speakerChoice.setSelectedId(1, juce::dontSendNotification);
+        speakerChoice.onChange = [this]
+        {
+            if (auto* p = parameters.getParameter("speaker"))
+                p->setValueNotifyingHost(p->convertTo0to1(float(speakerChoice.getSelectedId() - 1)));
+            repaint(stageBounds);
+        };
+        addAndMakeVisible(speakerChoice);
+        roomChoice.addItemList({ "Studio A", "Studio B", "Live Room", "Tight Room" }, 1);
+        roomChoice.onChange = [this]
+        {
+            if (auto* p = parameters.getParameter("room"))
+                p->setValueNotifyingHost(p->convertTo0to1(float(roomChoice.getSelectedId() - 1) / 3.0f));
+        };
+        addAndMakeVisible(roomChoice);
         addAndMakeVisible(mixButton);
         mixAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, "mixActive", mixButton);
         addChildComponent(mixPanel);
@@ -337,7 +355,11 @@ public:
         if (stage == 2)
         {
             cabChoice.setBounds(switchesRow.removeFromLeft(170).reduced(2, 2));
+            speakerChoice.setBounds(switchesRow.removeFromLeft(126).reduced(2, 2));
+            roomChoice.setBounds(switchesRow.removeFromLeft(126).reduced(2, 2));
             mixButton.setBounds(switchesRow.removeFromRight(88));
+            speakerChoice.setVisible(!pedalEditor.isVisible());
+            roomChoice.setVisible(!pedalEditor.isVisible());
             micChoice.setVisible(driverCount() == 1 && !pedalEditor.isVisible());
             micChoice.setBounds(switchesRow.removeFromLeft(170).reduced(2, 2));
         }
@@ -413,6 +435,10 @@ private:
         const int head = juce::jmax(0, model.getSelectedItemIndex());
         const int box = juce::jmax(0, cabChoice.getSelectedItemIndex());
         const int mic = juce::jmax(0, micChoice.getSelectedItemIndex());
+        speakerChoice.setSelectedId(juce::jlimit(1, 4,
+            juce::roundToInt(parameters.getRawParameterValue("speaker")->load()) + 1), juce::dontSendNotification);
+        roomChoice.setSelectedId(juce::jlimit(1, 4,
+            juce::roundToInt(parameters.getRawParameterValue("room")->load() * 3.0f) + 1), juce::dontSendNotification);
         if (head == headIndex && box == boxIndex && mic == micIndex)
             return;
         headIndex = head;
@@ -817,6 +843,8 @@ private:
 
     void showStage(size_t next)
     {
+        if (next == 1)
+            next = 0;
         pedalEditor.setVisible(false);
         stage = next;
         refreshNavigation(next);
@@ -827,6 +855,8 @@ private:
         stageButtons[next].setToggleState(true, juce::dontSendNotification);
         model.setVisible(stage == 0);
         cabChoice.setVisible(stage == 2);
+        speakerChoice.setVisible(stage == 2);
+        roomChoice.setVisible(stage == 2);
         micChoice.setVisible(stage == 2);
         mixButton.setVisible(stage == 2);
         parallel.setVisible(stage == 0);
@@ -918,7 +948,7 @@ private:
     juce::TooltipWindow tips {this, 450};
     std::array<std::unique_ptr<GearCardButton>, PluginPedalRack::size> pedalPath;
     int browse = 0;
-    juce::ComboBox input, model, cabChoice, micChoice;
+    juce::ComboBox input, model, cabChoice, micChoice, speakerChoice, roomChoice;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cabAttachment, micAttachment;
     juce::Image roomArt = studioImage("room", 0), micArt;
     int headIndex = -1, boxIndex = -1, micIndex = -1;
