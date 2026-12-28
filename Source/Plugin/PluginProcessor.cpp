@@ -294,7 +294,9 @@ private:
             const auto prefix = juce::String("strip") + juce::String(i);
             const auto title = juce::StringArray{"Main", "Close", "Room L", "Room R", "DI"}[i];
             layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{prefix + "gain", 1},
-                title + " level", 0.0f, 1.0f, i == 0 ? 0.6f : i == 1 ? 0.4f : 0.0f));
+                // Single-microphone default: the selected Main mic is audible;
+                // Close/Room/DI strips stay silent until explicitly enabled.
+                title + " level", 0.0f, 1.0f, i == 0 ? 0.6f : 0.0f));
             layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{prefix + "pan", 1},
                 title + " balance", -1.0f, 1.0f, i == 2 ? -0.6f : i == 3 ? 0.6f : 0.0f));
             for (const auto* field : {"mute", "solo", "invert"})
