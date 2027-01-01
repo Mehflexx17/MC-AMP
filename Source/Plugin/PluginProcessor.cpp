@@ -39,6 +39,9 @@ public:
     void prepareToPlay(double rate, int blockSize) override
     {
         capacity = juce::jmax(1, blockSize);
+        loopAudio.setSize(2, juce::jmax(1, int(rate * 30)));
+        loopLength = loopIndex = 0;
+        previousLoopMode = -1;
         oversampling.initProcessing(static_cast<size_t>(capacity));
         oversampling.reset();
         amp.prepare(rate * oversampling.getOversamplingFactor(),
@@ -184,6 +187,31 @@ public:
                 right[i] = juce::jlimit(-1.0f, 1.0f, finite(right[i] * output));
             }
         }
+        const int mode = int(loopMode->load());
+        if (mode != previousLoopMode)
+        {
+            loopIndex = 0;
+            if (mode == 1) loopLength = 0;
+            previousLoopMode = mode;
+        }
+        for (int n = 0; mode && n < buffer.getNumSamples(); ++n)
+        {
+            if (mode == 1 && loopLength >= loopAudio.getNumSamples()) break;
+            if (mode != 1 && loopLength == 0) break;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                auto& live = buffer.getWritePointer(ch)[n];
+                auto& saved = loopAudio.getWritePointer(ch)[mode == 1 ? loopLength : loopIndex];
+                if (mode == 1) saved = live;
+                else
+                {
+                    live = juce::jlimit(-1.0f, 1.0f, live + saved);
+                    if (mode == 3) saved = live;
+                }
+            }
+            if (mode == 1) ++loopLength;
+            else if (++loopIndex == loopLength) loopIndex = 0;
+        }
         peaks[1].store(buffer.getMagnitude(0, buffer.getNumSamples()), std::memory_order_relaxed);
         liveWah.store(wahPosition.getTargetValue(), std::memory_order_relaxed);
         midi.clear();
@@ -305,10 +333,14 @@ private:
         }
         continuous("secondAxis", "Condenser axis", 0, 1, 0.32f);
         continuous("secondDistance", "Condenser distance", 0, 1, 0.24f);
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"loopMode", 1}, "Looper", juce::StringArray{"Stop","Record","Play","Overdub"}, 0));
         return layout;
     }
 
     juce::AudioProcessorValueTreeState state;
+    std::atomic<float>* const loopMode = state.getRawParameterValue("loopMode");
+    juce::AudioBuffer<float> loopAudio;
+    int loopIndex = 0, loopLength = 0, previousLoopMode = -1;
     AmplifierEngine amp;
     struct Strip
     {

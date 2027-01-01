@@ -95,6 +95,9 @@ public:
         };
         addAndMakeVisible(roomChoice);
         addAndMakeVisible(mixButton);
+        loopMenu.addItemList({"Looper: Stop","Looper: Record","Looper: Play","Looper: Overdub"}, 1);
+        addAndMakeVisible(loopMenu);
+        loopAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, "loopMode", loopMenu);
         mixAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, "mixActive", mixButton);
         mixButton.onClick = [this] { resized(); };
         addChildComponent(mixPanel);
@@ -447,6 +450,7 @@ public:
             controls[i].label.setBounds(cell.removeFromLeft(53));
             controls[i].slider.setBounds(cell);
         }
+        loopMenu.setBounds(bottom.withSizeKeepingCentre(juce::jmin(160, bottom.getWidth()), bottom.getHeight()));
         sidebar = area.removeFromRight(juce::jlimit(198, 248, getWidth()/5));
         auto side = sidebar.reduced(6, 4).withTrimmedTop(22);
         search.setBounds(side.removeFromTop(29));
@@ -1435,6 +1439,8 @@ private:
     } mixPanel;
     std::array<Channel, 5> channels;
     juce::ToggleButton mixButton { "Mixer" };
+    juce::ComboBox loopMenu;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> loopAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> mixAttachment;
 
     struct Control

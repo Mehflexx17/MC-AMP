@@ -656,12 +656,12 @@ void WahEffect::process(float* left, float* right, int numSamples) noexcept
         const float peak = juce::jmax(std::abs(left[i]), right != nullptr ? std::abs(right[i]) : 0.0f);
         env = dsp::flushDenormal(peak + (peak > env ? attack : release) * (env - peak));
         const float position = juce::jlimit(0.0f, 1.0f, pedalPosition.getNextValue() + env * autoAmount * 2.2f);
-        const float cutoff = 425.0f * std::pow(2200.0f / 425.0f, position);
+        const float cutoff = 350.0f * std::pow(6.3f, position);
         sweepFilter.setCutoffFrequency(juce::jmin(cutoff, static_cast<float>(sampleRate * 0.45)));
 
         auto apply = [&](float sample, int channel)
         {
-            const float wet = 0.38f * sweepFilter.processSample(channel, sample) + 0.21f * sample;
+            const float wet = std::tanh(0.65f * sweepFilter.processSample(channel, sample) + 0.3f * sample);
             return juce::jlimit(-1.0f, 1.0f, sample + mix * (wet - sample));
         };
         left[i] = apply(left[i], 0);
